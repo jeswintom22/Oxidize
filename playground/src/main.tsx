@@ -28,7 +28,7 @@ import "@fontsource-variable/jetbrains-mono";
 import { CodePane, type EditorActions } from "./editor/CodePane";
 import { useTranslation } from "./engine/useTranslation";
 import type { Position, Side } from "./engine/types";
-import { Fleck, fleckEnabled, type Mode } from "./fleck/Fleck";
+import { Fleck, type Mode } from "./fleck/Fleck";
 import { CopyButton, Steps, Language, Divider } from "./ui/controls";
 import { Memory } from "./ui/Memory";
 import { Tests, evidence } from "./ui/Tests";
@@ -359,7 +359,7 @@ function App() {
     >
       {!landing && <header className={compactHeader ? "compact" : ""}>
         <a className="brand" href="#/">
-          {fleckEnabled && <Fleck logo motion={mode} />}
+          <Fleck logo motion={mode} />
           Oxidise
         </a>
         <nav>
@@ -656,7 +656,7 @@ function App() {
               {panel === "Explain" ? (
                 <div className="explain">
                   <div className="lesson-body">
-                    {fleckEnabled && <Fleck motion={mode} clip={clip} />}
+                    <Fleck motion={mode} clip={clip} />
                     <div className="explanation" aria-live="polite">
                       {diagnostic ? (
                         <div className="location-error">
@@ -744,13 +744,11 @@ function App() {
                 </div>
               ) : (
                 <div className="detail">
-                  {fleckEnabled && (
-                    <Fleck
-                      motion={mode}
-                      clip={clip}
-                      rest={panel === "Memory" ? "inspecting-memory" : "idle"}
-                    />
-                  )}
+                  <Fleck
+                    motion={mode}
+                    clip={clip}
+                    rest={panel === "Memory" ? "inspecting-memory" : "idle"}
+                  />
                   {panel === "Output" ? (
                     <Output
                       state={run.state}
