@@ -1,0 +1,212 @@
+import { test, expect, type Page } from "@playwright/test";
+import samples from "../src/verified.json" with { type: "json" };
+const button = (p: Page, name: string) =>
+  p.getByRole("button", { name, exact: true });
+const open = async (p: Page) => {
+  p.on("pageerror", (err) => console.error(err.message));
+  await p.goto("/");
+  if (await button(p, "Open menu").isVisible())
+    await button(p, "Open menu").click();
+  await button(p, "Learn Rust").click();
+  await expect(p.locator(".output pre")).toHaveText("50\n[12, 18, 20]", {
+    timeout: 12000,
+  });
+  await p.evaluate(() => document.fonts.ready);
+};
+async function replace(p: Page, source: string) {
+  await p.locator(".python .view-lines").click({ position: { x: 30, y: 15 } });
+  await p.keyboard.press("Control+a");
+  await p.evaluate((text) => navigator.clipboard.writeText(text), source);
+  await p.keyboard.press("Control+v");
+}
+test("linked editors, fixture, live edits, recovery and resize", async ({
+  page: p,
+}) => {
+  await open(p);
+  await p.screenshot({ path: "test-results/desktop.png" });
+  await expect(p.locator(".python .linked-number")).toHaveText("5");
+  await expect(p.locator(".rust .linked-number")).toHaveText("7");
+  await button(p, "Copy").click();
+  await expect
+    .poll(() =>
+      p.evaluate(async () =>
+        (await navigator.clipboard.readText()).replaceAll("\r\n", "\n"),
+      ),
+    )
+    .toBe(samples[0].rust);
+  await button(p, "Tests").click();
+  await expect(p.getByText("Outputs match")).toBeVisible();
+  await button(p, "Explain").click();
+  await button(p, "Previous step").click();
+  await expect(p.locator(".rust .linked-number")).toHaveText("6");
+  await p
+    .locator(".python .view-line")
+    .nth(4)
+    .click({ position: { x: 30, y: 10 } });
+  await expect(p.locator(".rust .linked-number")).toHaveText("7");
+  await p.getByRole("switch", { name: "Link lines" }).click();
+  await expect(p.locator(".rust .linked-number")).toHaveCount(0);
+  await p.getByRole("switch", { name: "Link lines" }).click();
+  await replace(p, samples[0].source.replace("20", "25"));
+  await expect(p.locator(".output pre")).toHaveText("55\n[12, 18, 25]");
+  await expect(p.locator(".rust .view-lines")).toContainText("25");
+  await button(p, "Tests").click();
+  await expect(p.getByText("Translation only")).toBeVisible();
+  await expect(p.getByText("Not run", { exact: true })).toHaveCount(3);
+  await button(p, "Explain").click();
+  await replace(
+    p,
+    "\n\n" +
+      samples[0].source
+        .replaceAll("scores", "points")
+        .replaceAll("total", "tally"),
+  );
+  await expect(p.locator(".rust .view-lines")).toContainText("tally");
+  await p
+    .locator(".python .view-line")
+    .nth(6)
+    .click({ position: { x: 22, y: 10 } });
+  await expect(p.locator(".rust .linked-number")).toHaveText("7");
+  await expect(p.locator(".explanation")).toContainText("tally");
+  await replace(p, "x = 2\nprint(");
+  await expect(p.locator(".location-error")).toContainText("Line 2");
+  await expect(p.locator(".file em")).toBeVisible();
+  await expect(button(p, "Copy")).toBeDisabled();
+  await replace(p, "def generate(x: int) -> int:\n    yield x");
+  await expect(p.locator(".explanation [role=alert]")).toContainText("yield");
+  await replace(p, samples[0].source);
+  await expect(p.locator(".output pre")).toHaveText("50\n[12, 18, 20]");
+  await expect(p.locator(".explanation [role=alert]")).toHaveCount(0);
+  await replace(
+    p,
+    'name = "Ashwin nair"\nage = 22\nheight = 178.5\nprint(height)',
+  );
+  await expect(p.locator(".output pre")).toHaveText("178.5");
+  await expect(p.locator(".rust .view-lines")).toContainText("178.5");
+  await replace(
+    p,
+    'details=["Ashwin Nair", 22, 179]\n\nfor i in range (len(details)):\n    print(i)',
+  );
+  await expect(p.locator(".output pre")).toHaveText("0\n1\n2");
+  await replace(
+    p,
+    'details=["Ashwin Nair", 22, 179]\n\nfor i in range (len(details)):\n    print(details[i])',
+  );
+  await expect(p.locator(".output pre")).toHaveText("Ashwin Nair\n22\n179");
+  for (const axis of ["vertical", "horizontal"]) {
+    const grip = p.locator(".divider." + axis);
+    await grip.focus();
+    await p.keyboard.press("ArrowRight");
+    await expect(grip).toHaveAttribute(
+      "aria-valuenow",
+      axis === "vertical" ? "53" : "38",
+    );
+  }
+});
+test("three memory steps, mutations and moves", async ({ page: p }) => {
+  await open(p);
+  await button(p, "Memory").click();
+  await expect(p.locator(".story")).toContainText("Before the call");
+  await expect(p.locator(".cells span")).toHaveText(["12", "18", "20"]);
+  await button(p, "Next step").click();
+  await expect(p.locator(".story")).toContainText("Inside total()");
+  await expect(p.locator(".python .linked-number")).toHaveText("2");
+  await expect(p.locator(".pointer.shared")).toBeVisible();
+  await p.screenshot({ path: "test-results/memory.png" });
+  await button(p, "Next step").click();
+  await expect(p.locator(".story")).toContainText("result = 50");
+  await expect(p.locator(".pointer.shared")).toHaveCount(0);
+  await button(p, "Previous step").click();
+  for (const id of ["mutable", "move", "arithmetic"]) {
+    await p.getByLabel("Example", { exact: true }).selectOption(id);
+    await expect(p.locator(".output pre")).toHaveText(
+      samples.find((e) => e.id === id)!.pythonOutput,
+    );
+    await button(p, "Memory").click();
+    if (id === "arithmetic") await expect(p.locator(".notice")).toBeVisible();
+    else {
+      await button(p, "Next step").click();
+      await expect(
+        p.locator(id === "move" ? ".dropped" : ".pointer.mutable"),
+      ).toBeVisible();
+    }
+  }
+});
+test("iPhone-sized tabs, touch and reduced motion", async ({ browser }) => {
+  const p = await browser.newPage({
+    baseURL: "http://127.0.0.1:4173",
+    isMobile: true,
+    hasTouch: true,
+    viewport: { width: 390, height: 844 },
+    reducedMotion: "reduce",
+  });
+  await open(p);
+  await p.screenshot({ path: "test-results/mobile.png" });
+  const sprite = p.locator(".lesson-body canvas");
+  await expect(sprite).toHaveAttribute("data-frame", "0");
+  await p
+    .locator(".python .view-line")
+    .nth(3)
+    .tap({ position: { x: 22, y: 10 } });
+  await button(p, "Rust").tap();
+  await expect(p.locator(".rust .linked-number")).toHaveText("6");
+  await button(p, "Python").tap();
+  await expect(p.locator(".python .linked-number")).toHaveText("4");
+  await expect(sprite).toHaveAttribute("data-frame", "0");
+  for (const title of ["Memory", "Tests", "Explain"]) {
+    await button(p, title).tap();
+    expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(
+      390,
+    );
+  }
+  await button(p, "Open menu").tap();
+  await button(p, "Settings").tap();
+  await expect(p.locator("dialog")).toBeVisible();
+  await p.keyboard.press("Escape");
+  await expect(p.locator("dialog")).not.toBeVisible();
+  await p.close();
+});
+test("all Fleck clips and one-shot return", async ({ page: p }) => {
+  await open(p);
+  await button(p, "Settings").click();
+  const select = p.getByLabel("Fleck animation");
+  const manifest = await (await p.request.get("/fleck/Fleck.json")).json();
+  const ids =
+    "idle greeting typing thinking transpiling compiling success syntax-error compilation-error borrow-checker-error ownership-transfer immutable-borrowing mutable-borrowing memory-allocation memory-deallocation teaching inspecting-memory bug-hunting warning running-code benchmarking confused frustrated laughing click-reaction dragging landing sleeping waking-up easter-egg".split(
+      " ",
+    );
+  expect(Object.keys(manifest.animations)).toEqual(ids);
+  await expect(select.locator("option")).toHaveCount(30);
+  await p.clock.install();
+  await p.clock.pauseAt(new Date(Date.now() + 1500));
+  await button(p, "Replay").click();
+  for (const id of ids) {
+    const clip = manifest.animations[id];
+    expect(clip.frames.length).toBe(clip.frameCount);
+    await select.selectOption(id);
+    await p.clock.runFor(32);
+    await p.clock.runFor((clip.frameCount - 1) * clip.frameDurationMs);
+    await expect(p.locator(".gallery canvas")).toHaveAttribute(
+      "data-frame",
+      String(clip.frameCount - 1),
+    );
+    await p.clock.runFor(clip.frameDurationMs);
+    await expect(p.locator(".gallery canvas")).toHaveAttribute(
+      "data-frame",
+      String(clip.loop ? 0 : clip.frameCount - 1),
+    );
+  }
+  await button(p, "Close").click();
+  await button(p, "Say hello to Fleck").click();
+  await p.clock.runFor(100);
+  await expect(p.locator(".lesson-body canvas")).toHaveAttribute(
+    "data-clip",
+    "click-reaction",
+  );
+  await p.clock.runFor(1000);
+  await p.clock.runFor(1800);
+  await expect(p.locator(".lesson-body canvas")).toHaveAttribute(
+    "data-clip",
+    "idle",
+  );
+});

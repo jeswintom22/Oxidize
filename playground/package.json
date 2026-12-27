@@ -1,0 +1,33 @@
+{
+  "name": "oxidize-playground",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "wasm": "node scripts/wasm.mjs",
+    "dev": "npm run wasm && vite",
+    "build": "npm run wasm && tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "playwright test"
+  },
+  "dependencies": {
+    "@antonz/python-wasi": "^3.12.0",
+    "@bjorn3/browser_wasi_shim": "^0.4.2",
+    "@fontsource-variable/inter": "^5.2.5",
+    "@fontsource-variable/jetbrains-mono": "^5.2.5",
+    "fflate": "^0.8.4",
+    "lucide-react": "^0.514.0",
+    "monaco-editor": "0.52.2",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "simple-icons": "^16.41.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.55.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "prettier": "^3.10.3",
+    "typescript": "~5.8.3",
+    "vite": "^6.4.1"
+  }
+}

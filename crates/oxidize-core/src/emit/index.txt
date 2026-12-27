@@ -1,0 +1,5 @@
+
+fn py_index<T: Copy>(items: &[T], index: i64) -> T {
+    let position = if index < 0 { items.len() as i64 + index } else { index };
+    items[position as usize]
+}

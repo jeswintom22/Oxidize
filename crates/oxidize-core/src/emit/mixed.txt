@@ -1,0 +1,29 @@
+
+#[allow(dead_code)]
+#[derive(Clone, Copy)]
+enum PyValue<'a> {
+    Text(&'a str),
+    Int(i64),
+    Float(f64),
+    Bool(bool),
+}
+
+impl std::fmt::Display for PyValue<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Text(s) => f.write_str(s),
+            Self::Int(n) => write!(f, "{n}"),
+            Self::Float(n) => write!(f, "{n:?}"),
+            Self::Bool(b) => f.write_str(if *b { "True" } else { "False" }),
+        }
+    }
+}
+
+impl std::fmt::Debug for PyValue<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Text(s) => write!(f, "'{}'", s.escape_debug()),
+            _ => write!(f, "{self}"),
+        }
+    }
+}

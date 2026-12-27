@@ -1,0 +1,8 @@
+[package]
+name = "oxidize-core"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+rustpython-parser = { version = "0.4", default-features = false, features = ["num-bigint"] }
+serde = { version = "1", features = ["derive"] }

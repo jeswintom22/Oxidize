@@ -1,0 +1,10 @@
+
+fn py_input(prompt: &str) -> String {
+    use std::io::{self, Write};
+    print!("{prompt}");
+    io::stdout().flush().expect("Cannot write prompt");
+    let mut line = String::new();
+    let bytes = io::stdin().read_line(&mut line).expect("Cannot read input");
+    assert!(bytes > 0, "Missing input line");
+    line.trim_end_matches(['\r', '\n']).to_owned()
+}

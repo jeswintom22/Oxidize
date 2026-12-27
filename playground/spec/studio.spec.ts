@@ -1,0 +1,137 @@
+import { test, expect, type Page } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import { unzipSync, strFromU8 } from "fflate";
+const btn = (p: Page, name: string) =>
+  p.getByRole("button", { name, exact: true });
+const valid =
+  "scores = [12, 18, 20]\ntotal = 0\n\nfor score in scores:\n    total += score\n\nprint(total)";
+const broken = valid.replace("scores:", "scores");
+async function put(p: Page, source: string) {
+  await p.locator(".python .view-lines").click({ position: { x: 15, y: 10 } });
+  await p.keyboard.press("Control+a");
+  await p.evaluate((text) => navigator.clipboard.writeText(text), source);
+  await p.keyboard.press("Control+v");
+}
+test("empty playground, Error Lens, repairs, undo, learn and draft isolation", async ({
+  page: p,
+}) => {
+  p.on("pageerror", (e) => console.log("Page error", e.message));
+  await p.goto("/");
+  await expect(btn(p, "Tests")).toHaveCount(0);
+  await expect(p.locator(".placeholder").first()).toBeVisible();
+  await put(p, valid);
+  await expect(p.locator(".output pre")).toHaveText("50");
+  await put(p, broken);
+  await expect(p.locator(".inline-issue")).toContainText("Missing colon");
+  await expect(p.locator(".location-error")).toContainText("Line 4");
+  await expect(p.getByText("Last valid Rust")).toBeVisible();
+  await expect(btn(p, "Copy")).toBeDisabled();
+  const fixBox = await btn(p, "Fix").boundingBox();
+  const labelBox = await p.locator(".inline-issue span").boundingBox();
+  expect(
+    Math.abs(
+      fixBox!.y + fixBox!.height / 2 - labelBox!.y - labelBox!.height / 2,
+    ),
+  ).toBeLessThan(2);
+  await p.screenshot({ path: "test-results/lens.png" });
+  await btn(p, "Fix").click();
+  await expect(p.locator(".output pre")).toHaveText("50");
+  await p.keyboard.press("Control+z");
+  await expect(p.locator(".inline-issue")).toBeVisible();
+  const lens = p.getByRole("switch", { name: "Error Lens" });
+  await lens.click();
+  await expect(p.locator(".inline-issue")).toHaveCount(0);
+  await btn(p, "Apply fix").click();
+  await expect(p.locator(".output pre")).toHaveText("50");
+  await lens.click();
+  await put(p, 'print("hello"');
+  await expect(p.locator(".inline-issue")).toContainText("Missing )");
+  await p.keyboard.press("Control+.");
+  await expect(p.locator(".output pre")).toHaveText("hello");
+  await btn(p, "Learn Rust").click();
+  await btn(p, "Tests").click();
+  await expect(p.getByText("Outputs match")).toBeVisible();
+  await btn(p, "Playground").click();
+  await expect(p.locator(".output pre")).toHaveText("hello");
+  const ready = p.waitForEvent("download");
+  await btn(p, "Download Cargo project").click();
+  const zip = unzipSync(await readFile(await (await ready).path()));
+  expect(strFromU8(zip["oxidize_demo/src/main.rs"])).toContain("hello");
+  expect(strFromU8(zip["oxidize_demo/Cargo.toml"])).toContain("[package]");
+});
+test("runs edited Python and compiled Rust in the browser with stdin", async ({
+  page: p,
+}) => {
+  p.on("pageerror", (e) => console.log("Page error", e.message));
+  await p.goto("/");
+  await put(p, valid.replace("20", "25"));
+  await expect(p.locator(".output pre")).toHaveText("55");
+  await btn(p, "Run").click();
+  await expect(p.locator(".streams strong")).not.toContainText(
+    "Starting Python",
+    { timeout: 30000 },
+  );
+  await expect(p.locator(".streams strong")).toHaveText(
+    /Outputs match|Run incomplete|Execution failed/,
+    { timeout: 30000 },
+  );
+
+  await p.screenshot({ path: "test-results/console.png" });
+  await expect(p.locator(".streams strong")).toHaveText("Outputs match");
+  await expect(p.locator(".streams section pre")).toHaveText(["55", "55"]);
+  await put(p, "age = int(input())\nprint(age + 1)");
+  await p.locator("#stdin").fill("22");
+  await expect(btn(p, "Run")).toBeEnabled();
+  await btn(p, "Run").click();
+  await expect(p.locator(".streams strong")).toHaveText("Outputs match", {
+    timeout: 20000,
+  });
+  await expect(p.locator(".streams section pre")).toHaveText(["23", "23"]);
+});
+test("lens wraps on a phone", async ({ page: p }) => {
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.goto("/");
+  await put(p, broken);
+  await expect(btn(p, "Fix")).toBeVisible();
+  await p.screenshot({ path: "test-results/phone-lens.png" });
+  expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    390,
+  );
+  await btn(p, "Apply fix").click();
+  await expect(p.locator(".output pre")).toHaveText("50");
+});
+test("Run reports limits and resets output after an edit", async ({
+  page: p,
+}) => {
+  await p.goto("/");
+  await put(p, 'while True:\n    print("sample")');
+  await expect(btn(p, "Run")).toBeEnabled();
+  await btn(p, "Run").click();
+  await expect(p.locator(".streams strong")).toHaveText("Execution failed", {
+    timeout: 30000,
+  });
+  await expect(p.locator(".streams .failure")).toHaveCount(2);
+  await put(p, "print(42)");
+  await expect(p.locator(".streams strong")).toHaveText("Ready to run");
+  await expect(p.getByText("Outputs match")).toHaveCount(0);
+});
+test("long lines get their own hint row and unsupported code has no automatic edit", async ({
+  page: p,
+}) => {
+  await p.goto("/");
+  await put(
+    p,
+    "if " +
+      "9".repeat(14) +
+      " < " +
+      "3".repeat(16) +
+      " and True and True and True and True\n    print(1)",
+  );
+  await expect(p.locator(".wrapped-lens .inline-issue")).toBeVisible();
+  await p.screenshot({path:"test-results/long.png"})
+  await btn(p, "Fix").click({timeout:4000});
+  await expect(p.locator(".inline-issue")).toHaveCount(0);
+  await put(p, "import os");
+  await expect(p.locator(".inline-issue")).toContainText("Unsupported code");
+  await expect(btn(p, "Apply fix")).toHaveCount(0);
+});

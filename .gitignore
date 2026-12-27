@@ -1,0 +1,9 @@
+/target/
+/playground/node_modules/
+/playground/dist/
+/playground/public/oxidize.wasm
+/playground/test-results/
+/playground/playwright-report/
+*.log
+/playground/public/python.wasm
+/playground/public/python-wasi-*.txt
