@@ -1,0 +1,7 @@
+
+// Compare the integer part exactly, even for integers above 2^53.
+fn py_cmp(n: i64, x: f64) -> std::cmp::Ordering {
+    (n as i128).cmp(&(x as i128)).then_with(|| {
+        0.0_f64.partial_cmp(&x.fract()).expect("expected a finite number")
+    })
+}

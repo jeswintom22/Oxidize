@@ -34,7 +34,7 @@ fn errors_are_atomic() {
     for (src, line) in [
         ("n = 3\nprint(", 2),
         ("def f(x: int) -> int:\n    yield x", 2),
-        ("a = [1]\nb = a\nprint(a)", 3),
+        ("a = [1]\nb = a\na = [2]", 3),
         ("a = [1, [2]]", 1),
         (
             "def f(x: list[int]) -> int:\n    x.clear()\n    return 2",

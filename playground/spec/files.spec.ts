@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 test("local file conversion, session draft and Rust download", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/#/editor");
   const source = "height = 178.5\nprint(height)\n";
   await page.locator("#load-file").setInputFiles({
     name: "demo.py",
@@ -23,12 +23,12 @@ test("local file conversion, session draft and Rust download", async ({
   );
 });
 test("Wasm matches the locally compiled examples", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Learn Rust" }).click();
+  await page.goto("/#/editor");
+  await expect(page.locator(".placeholder").first()).toBeVisible();
   for (const sample of records) {
-    await page.getByLabel("Example", { exact: true }).selectOption(sample.id);
+    await page.goto("/#/editor/example/" + sample.id);
     await expect(page.locator(".output pre")).toHaveText(sample.pythonOutput);
-    await page.getByRole("button", { name: "Tests" }).click();
+    await page.getByRole("button", { name: "Test cases" }).click();
     await expect(page.getByText("Outputs match")).toBeVisible();
     await page.getByRole("button", { name: "Explain" }).click();
   }

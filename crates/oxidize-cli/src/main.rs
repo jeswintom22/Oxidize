@@ -35,10 +35,11 @@ fn run() -> Result<(), String> {
     }
     if let Some(d) = result.diagnostics.first() {
         return Err(format!(
-            "{}:{}:{}: {}",
+            "{}:{}:{}: [{}] {}",
             file.display(),
             d.span.start.line,
             d.span.start.column,
+            d.code,
             d.message
         ));
     }

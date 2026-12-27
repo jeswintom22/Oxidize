@@ -4,15 +4,16 @@ const button = (p: Page, name: string) =>
   p.getByRole("button", { name, exact: true });
 const open = async (p: Page) => {
   p.on("pageerror", (err) => console.error(err.message));
-  await p.goto("/");
-  if (await button(p, "Open menu").isVisible())
-    await button(p, "Open menu").click();
-  await button(p, "Learn Rust").click();
+  await openCase(p, "borrowing");
   await expect(p.locator(".output pre")).toHaveText("50\n[12, 18, 20]", {
     timeout: 12000,
   });
   await p.evaluate(() => document.fonts.ready);
 };
+async function openCase(p: Page, id: string) {
+  await p.goto("/#/learn/" + id);
+  await button(p, "Open in editor").click();
+}
 async function replace(p: Page, source: string) {
   await p.locator(".python .view-lines").click({ position: { x: 30, y: 15 } });
   await p.keyboard.press("Control+a");
@@ -34,7 +35,7 @@ test("linked editors, fixture, live edits, recovery and resize", async ({
       ),
     )
     .toBe(samples[0].rust);
-  await button(p, "Tests").click();
+  await button(p, "Test cases").click();
   await expect(p.getByText("Outputs match")).toBeVisible();
   await button(p, "Explain").click();
   await button(p, "Previous step").click();
@@ -50,7 +51,7 @@ test("linked editors, fixture, live edits, recovery and resize", async ({
   await replace(p, samples[0].source.replace("20", "25"));
   await expect(p.locator(".output pre")).toHaveText("55\n[12, 18, 25]");
   await expect(p.locator(".rust .view-lines")).toContainText("25");
-  await button(p, "Tests").click();
+  await button(p, "Test cases").click();
   await expect(p.getByText("Translation only")).toBeVisible();
   await expect(p.getByText("Not run", { exact: true })).toHaveCount(3);
   await button(p, "Explain").click();
@@ -99,7 +100,7 @@ test("linked editors, fixture, live edits, recovery and resize", async ({
     await p.keyboard.press("ArrowRight");
     await expect(grip).toHaveAttribute(
       "aria-valuenow",
-      axis === "vertical" ? "53" : "38",
+      axis === "vertical" ? "53" : "45",
     );
   }
 });
@@ -118,7 +119,7 @@ test("three memory steps, mutations and moves", async ({ page: p }) => {
   await expect(p.locator(".pointer.shared")).toHaveCount(0);
   await button(p, "Previous step").click();
   for (const id of ["mutable", "move", "arithmetic"]) {
-    await p.getByLabel("Example", { exact: true }).selectOption(id);
+    await openCase(p, id);
     await expect(p.locator(".output pre")).toHaveText(
       samples.find((e) => e.id === id)!.pythonOutput,
     );
@@ -131,6 +132,43 @@ test("three memory steps, mutations and moves", async ({ page: p }) => {
       ).toBeVisible();
     }
   }
+});
+
+test("line selection preserves the active inspector tab", async ({ page: p }) => {
+  await open(p);
+  const line = (n: number) => p.locator(".python .view-line").nth(n - 1);
+  await button(p, "Explain").click();
+  await line(5).click();
+  await expect(button(p, "Explain")).toHaveClass(/active/);
+  await button(p, "Memory").click();
+  await line(5).click();
+  await expect(button(p, "Memory")).toHaveClass(/active/);
+  await expect(p.locator(".diagram")).toBeVisible();
+  await expect(p.locator(".content .fleck-slot canvas")).toBeVisible();
+  await line(7).click();
+  await expect(button(p, "Memory")).toHaveClass(/active/);
+  await expect(p.locator(".walk .notice")).toBeVisible();
+  await button(p, "Output").click();
+  await line(5).click();
+  await expect(button(p, "Output")).toHaveClass(/active/);
+  await expect(p.locator(".content .fleck-slot canvas")).toBeVisible();
+});
+
+test("mobile memory shows Fleck, the explanation and the diagram", async ({ browser }) => {
+  const p = await browser.newPage({
+    baseURL: "http://127.0.0.1:4173",
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    reducedMotion: "reduce",
+  });
+  await p.goto("/#/editor/example/borrowing");
+  await button(p, "Memory").tap();
+  await expect(p.locator(".diagram")).toBeVisible();
+  await expect(p.locator(".content .fleck-slot canvas")).toBeVisible();
+  await expect(p.locator(".story")).toBeVisible();
+  expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await p.close();
 });
 test("iPhone-sized tabs, touch and reduced motion", async ({ browser }) => {
   const p = await browser.newPage({
@@ -153,7 +191,7 @@ test("iPhone-sized tabs, touch and reduced motion", async ({ browser }) => {
   await button(p, "Python").tap();
   await expect(p.locator(".python .linked-number")).toHaveText("4");
   await expect(sprite).toHaveAttribute("data-frame", "0");
-  for (const title of ["Memory", "Tests", "Explain"]) {
+  for (const title of ["Memory", "Test cases", "Explain"]) {
     await button(p, title).tap();
     expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(
       390,
@@ -166,6 +204,18 @@ test("iPhone-sized tabs, touch and reduced motion", async ({ browser }) => {
   await expect(p.locator("dialog")).not.toBeVisible();
   await p.close();
 });
+test("Fleck reacts to taps, reveals the easter egg, and returns to memory", async ({ page: p }) => {
+  await open(p);
+  await button(p, "Memory").click();
+  const fleck = button(p, "Say hello to Fleck");
+  const sprite = p.locator(".content .fleck-slot canvas");
+  await fleck.click();
+  await expect(sprite).toHaveAttribute("data-clip", "click-reaction");
+  for (let i = 0; i < 4; i++) await fleck.click();
+  await expect(sprite).toHaveAttribute("data-clip", "easter-egg");
+  await expect(sprite).toHaveAttribute("data-clip", "inspecting-memory", { timeout: 6000 });
+});
+
 test("all Fleck clips and one-shot return", async ({ page: p }) => {
   await open(p);
   await button(p, "Settings").click();
@@ -176,7 +226,7 @@ test("all Fleck clips and one-shot return", async ({ page: p }) => {
       " ",
     );
   expect(Object.keys(manifest.animations)).toEqual(ids);
-  await expect(select.locator("option")).toHaveCount(30);
+  await expect(select.locator("option")).toHaveCount(ids.length);
   await p.clock.install();
   await p.clock.pauseAt(new Date(Date.now() + 1500));
   await button(p, "Replay").click();

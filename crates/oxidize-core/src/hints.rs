@@ -79,6 +79,8 @@ fn insert(
     candidate.insert_str(index, text);
     ast::Suite::parse(&candidate, "main.py").ok()?;
     Some(Diagnostic {
+        severity: crate::model::Severity::Error,
+        code: "OX001",
         kind: "syntax",
         span: Span::of(source, token),
         message,

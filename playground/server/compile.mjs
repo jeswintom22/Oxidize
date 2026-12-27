@@ -3,10 +3,11 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
+import {fileURLToPath} from "node:url";
 const run = promisify(execFile);
-const cli = resolve(
-  "../target/debug",
+const cli = join(
+  fileURLToPath(new URL("../../target/debug/", import.meta.url)),
   process.platform === "win32" ? "oxidize.exe" : "oxidize",
 );
 let active = 0;

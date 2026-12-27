@@ -3,14 +3,14 @@ import { test, expect } from "@playwright/test";
 test("Fleck fills the lower panel, follows the pointer and lands on all tabs", async ({
   page: p,
 }) => {
-  await p.goto("/");
+  await p.goto("/#/editor");
   await expect(p.locator(".placeholder").first()).toBeVisible();
   const size = await p.locator(".content").boundingBox();
   const canvas = p.locator(".fleck-slot canvas");
   for (const tab of ["Explain", "Memory", "Output"]) {
     await p.getByRole("button", { name: tab, exact: true }).click();
     const home = (await canvas.boundingBox())!;
-    expect(home.width).toBe(192);
+    expect(home.width).toBeGreaterThanOrEqual(240);
     expect(home.width % 48).toBe(0);
     const slot = (await p.locator(".fleck-slot").boundingBox())!;
     expect(slot.width).toBe(slot.height);

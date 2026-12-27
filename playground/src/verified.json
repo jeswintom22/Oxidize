@@ -7,6 +7,104 @@
     "rustOutput": "50\n[12, 18, 20]\n"
   },
   {
+    "id": "arguments",
+    "source": "def scale(x: int, /, factor: int = 2, *, offset: int = 1) -> int:\n    return x * factor + offset\n\nprint(scale(3), scale(3, offset=4), scale(3, offset=5, factor=4))\n",
+    "rust": "fn scale(x: i64, factor: i64, offset: i64) -> i64 {\n    (x * factor) + offset\n}\n\nfn main() {\n    println!(\"{}\", &format!(\"{} {} {}\", scale(3i64, 2i64, 1i64), { let __ox_arg_0 = 3i64; let __ox_arg_2 = 4i64; let __ox_arg_1 = 2i64; scale(__ox_arg_0, __ox_arg_1, __ox_arg_2) }, { let __ox_arg_0 = 3i64; let __ox_arg_2 = 5i64; let __ox_arg_1 = 4i64; scale(__ox_arg_0, __ox_arg_1, __ox_arg_2) }));\n}\n",
+    "pythonOutput": "7 10 17\n",
+    "rustOutput": "7 10 17\n"
+  },
+  {
+    "id": "builtins",
+    "source": "values = [3, -2, 0, 8, 3]\nprint(abs(-7), min(values), max(values))\nprint(sorted(values), list(reversed(values)))\nprint(all(values), any(values), all([]), any([]))\n",
+    "rust": "fn main() {\n    let values: Vec<i64> = vec![3, -2, 0, 8, 3];\n    println!(\"{}\", &format!(\"{} {} {}\", (-7i64).abs(), *(values).iter().min().expect(\"empty sequence\"), *(values).iter().max().expect(\"empty sequence\")));\n    println!(\"{}\", &format!(\"{:?} {:?}\", { let mut __ox_values = (values).to_vec(); __ox_values.sort(); __ox_values }, (values).iter().rev().copied().collect::<Vec<_>>()));\n    println!(\"{}\", &format!(\"{} {} {} {}\", if (values).iter().all(|&x| x != 0) { \"True\" } else { \"False\" }, if (values).iter().any(|&x| x != 0) { \"True\" } else { \"False\" }, if (Vec::<i64>::new()).iter().all(|&x| x != 0) { \"True\" } else { \"False\" }, if (Vec::<i64>::new()).iter().any(|&x| x != 0) { \"True\" } else { \"False\" }));\n}\n",
+    "pythonOutput": "7 -2 8\n[-2, 0, 3, 3, 8] [3, 8, 0, -2, 3]\nFalse True True False\n",
+    "rustOutput": "7 -2 8\n[-2, 0, 3, 3, 8] [3, 8, 0, -2, 3]\nFalse True True False\n"
+  },
+  {
+    "id": "sets",
+    "source": "a = {3, 1, 3, 2}\nb = set([2, 4])\nc = frozenset(a)\nprint(sorted(a), sorted(b), sorted(c), len(a))\nprint(2 in a, 4 not in a)\nprint(sorted(a | b), sorted(a & b), sorted(a - b))\n",
+    "rust": "fn main() {\n    let a = std::collections::BTreeSet::<i64>::from([3i64, 1i64, 3i64, 2i64]);\n    let b = (vec![2, 4]).iter().copied().collect::<std::collections::BTreeSet<i64>>();\n    let c = (a).iter().copied().collect::<std::collections::BTreeSet<i64>>();\n    println!(\"{}\", &format!(\"{:?} {:?} {:?} {}\", (a).iter().copied().collect::<Vec<_>>(), (b).iter().copied().collect::<Vec<_>>(), (c).iter().copied().collect::<Vec<_>>(), a.len() as i64));\n    println!(\"{}\", &format!(\"{} {}\", if { let __ox_needle = 2i64; (a).contains(&__ox_needle) } { \"True\" } else { \"False\" }, if !({ let __ox_needle = 4i64; (a).contains(&__ox_needle) }) { \"True\" } else { \"False\" }));\n    println!(\"{}\", &format!(\"{:?} {:?} {:?}\", ((a).union(&(b)).copied().collect::<std::collections::BTreeSet<i64>>()).iter().copied().collect::<Vec<_>>(), ((a).intersection(&(b)).copied().collect::<std::collections::BTreeSet<i64>>()).iter().copied().collect::<Vec<_>>(), ((a).difference(&(b)).copied().collect::<std::collections::BTreeSet<i64>>()).iter().copied().collect::<Vec<_>>()));\n}\n",
+    "pythonOutput": "[1, 2, 3] [2, 4] [1, 2, 3] 3\nTrue True\n[1, 2, 3, 4] [2] [1, 3]\n",
+    "rustOutput": "[1, 2, 3] [2, 4] [1, 2, 3] 3\nTrue True\n[1, 2, 3, 4] [2] [1, 3]\n"
+  },
+  {
+    "id": "match",
+    "source": "for n in range(6):\n    match n:\n        case 0 | 1:\n            print(\"small\")\n        case 2 | 3 if n > 2:\n            print(\"three\")\n        case _:\n            print(\"other\")\n",
+    "rust": "fn main() {\n    for n in 0i64..6i64 {\n        { let __ox_match = n;\n            if __ox_match == 0i64 || __ox_match == 1i64 {\n                println!(\"{}\", \"small\");\n            }\n            else if (__ox_match == 2i64 || __ox_match == 3i64) && n > 2i64 {\n                println!(\"{}\", \"three\");\n            }\n            else if true {\n                println!(\"{}\", \"other\");\n            }\n        }\n    }\n}\n",
+    "pythonOutput": "small\nsmall\nother\nthree\nother\nother\n",
+    "rustOutput": "small\nsmall\nother\nthree\nother\nother\n"
+  },
+  {
+    "id": "hello",
+    "source": "print(\"Hello, Rust!\")\n",
+    "rust": "fn main() {\n    println!(\"{}\", \"Hello, Rust!\");\n}\n",
+    "pythonOutput": "Hello, Rust!\n",
+    "rustOutput": "Hello, Rust!\n"
+  },
+  {
+    "id": "shadow",
+    "source": "value = 42\nprint(value)\nvalue = \"Oxidise\"\nprint(value)\n",
+    "rust": "fn main() {\n    let value: i64 = 42;\n    println!(\"{}\", value);\n    let value: &str = \"Oxidise\";\n    println!(\"{}\", value);\n}\n",
+    "pythonOutput": "42\nOxidise\n",
+    "rustOutput": "42\nOxidise\n"
+  },
+  {
+    "id": "division",
+    "source": "print(-7 // 3, -7 % 3)\nprint(7 // -3, 7 % -3)\n",
+    "rust": "fn main() {\n    println!(\"{}\", &format!(\"{} {}\", py_floor(-7i64, 3i64), py_mod(-7i64, 3i64)));\n    println!(\"{}\", &format!(\"{} {}\", py_floor(7i64, -3i64), py_mod(7i64, -3i64)));\n}\n\nfn py_floor(a: i64, b: i64) -> i64 {\n    let q = a / b;\n    let r = a % b;\n    if r != 0 && (r < 0) != (b < 0) { q - 1 } else { q }\n}\n\nfn py_mod(a: i64, b: i64) -> i64 {\n    let remainder = a.wrapping_rem(b);\n    if remainder != 0 && (remainder < 0) != (b < 0) { remainder + b } else { remainder }\n}\n",
+    "pythonOutput": "-3 2\n-3 -2\n",
+    "rustOutput": "-3 2\n-3 -2\n"
+  },
+  {
+    "id": "conditions",
+    "source": "age = 19\nif 18 <= age < 25:\n    print(\"Eligible\")\n",
+    "rust": "fn main() {\n    let age: i64 = 19;\n    if { let __ox_0 = &18i64; let __ox_1 = &age; *__ox_0 <= *__ox_1 && { let __ox_2 = &25i64; *__ox_1 < *__ox_2 } } {\n        println!(\"{}\", \"Eligible\");\n    }\n}\n",
+    "pythonOutput": "Eligible\n",
+    "rustOutput": "Eligible\n"
+  },
+  {
+    "id": "words",
+    "source": "word = \"Rust\"\nprint(word[-1])\nprint(word[::-1])\nprint(word[::2])\n",
+    "rust": "fn main() {\n    let word: &str = \"Rust\";\n    println!(\"{}\", &py_index(&(word).chars().collect::<Vec<_>>(), -1i64).to_string());\n    println!(\"{}\", &py_slice(&(word).chars().collect::<Vec<_>>(), None, None, -1i64).into_iter().collect::<String>());\n    println!(\"{}\", &py_slice(&(word).chars().collect::<Vec<_>>(), None, None, 2i64).into_iter().collect::<String>());\n}\n\nfn py_slice<T: Copy>(items: &[T], start: Option<i64>, stop: Option<i64>, step: i64) -> Vec<T> {\n    assert_ne!(step, 0, \"slice step cannot be zero\");\n    let n = items.len() as i64;\n    let (first, last) = if step < 0 { (n - 1, -1) } else { (0, n) };\n    let bound = |i: i64| {\n        let i = if i < 0 { n + i } else { i };\n        i.clamp(first.min(last), first.max(last))\n    };\n    let mut i = start.map(bound).unwrap_or(first);\n    let end = stop.map(bound).unwrap_or(last);\n    let mut result = Vec::new();\n    while if step > 0 { i < end } else { i > end } {\n        result.push(items[i as usize]);\n        let Some(next) = i.checked_add(step) else { break };\n        i = next;\n    }\n    result\n}\n\nfn py_index<T: Copy>(items: &[T], index: i64) -> T {\n    let position = if index < 0 { items.len() as i64 + index } else { index };\n    items[position as usize]\n}\n",
+    "pythonOutput": "t\ntsuR\nRs\n",
+    "rustOutput": "t\ntsuR\nRs\n"
+  },
+  {
+    "id": "countdown",
+    "source": "for n in range(6, 0, -2):\n    print(n)\nelse:\n    print(\"Go!\")\n",
+    "rust": "fn main() {\n    for n in py_range(6i64, 0i64, -2i64) {\n        println!(\"{}\", n);\n    }\n    {\n        println!(\"{}\", \"Go!\");\n    }\n}\n\nfn py_range(start: i64, stop: i64, step: i64) -> impl Iterator<Item = i64> {\n    assert_ne!(step, 0, \"range step cannot be zero\");\n    std::iter::successors(Some(start), move |n| n.checked_add(step))\n        .take_while(move |&n| if step > 0 { n < stop } else { n > stop })\n}\n",
+    "pythonOutput": "6\n4\n2\nGo!\n",
+    "rustOutput": "6\n4\n2\nGo!\n"
+  },
+  {
+    "id": "maps",
+    "source": "scores = {\"Ashwin\": 95, \"Alex\": 82, \"Sam\": 76}\nprint(scores[\"Ashwin\"])\n",
+    "rust": "fn main() {\n    let scores = std::collections::HashMap::from([(\"Ashwin\", 95i64), (\"Alex\", 82i64), (\"Sam\", 76i64)]);\n    println!(\"{}\", scores[\"Ashwin\"]);\n}\n",
+    "pythonOutput": "95\n",
+    "rustOutput": "95\n"
+  },
+  {
+    "id": "iteration",
+    "source": "squares = [n * n for n in range(6) if n % 2 == 0]\nprint(squares)\n",
+    "rust": "fn main() {\n    let squares = (0i64..6i64).filter(|&n| py_mod(n, 2i64) == 0i64).map(|n| n * n).collect::<Vec<i64>>();\n    println!(\"{:?}\", squares);\n}\n\nfn py_mod(a: i64, b: i64) -> i64 {\n    let remainder = a.wrapping_rem(b);\n    if remainder != 0 && (remainder < 0) != (b < 0) { remainder + b } else { remainder }\n}\n",
+    "pythonOutput": "[0, 4, 16]\n",
+    "rustOutput": "[0, 4, 16]\n"
+  },
+  {
+    "id": "aliases",
+    "source": "scores = [8, 10]\nother = scores\nother[0] = 12\nprint(scores)\n",
+    "rust": "fn main() {\n    let scores: Vec<i64> = vec![8, 10];\n    let mut other = scores;\n    py_store(12i64, 0i64, &mut other);\n    println!(\"{:?}\", other);\n}\n\nfn py_store(value: i64, index: i64, items: &mut [i64]) {\n    let i = if index < 0 { items.len() as i64 + index } else { index };\n    items[usize::try_from(i).expect(\"list index out of range\")] = value;\n}\n",
+    "pythonOutput": "[12, 10]\n",
+    "rustOutput": "[12, 10]\n"
+  },
+  {
+    "id": "recursion",
+    "source": "def factorial(n: int) -> int:\n    if n <= 1:\n        return 1\n    return n * factorial(n - 1)\n\nprint(factorial(5))\n",
+    "rust": "fn factorial(n: i64) -> i64 {\n    if n <= 1i64 {\n        return 1i64;\n    }\n    n * factorial(n - 1i64)\n}\n\nfn main() {\n    println!(\"{}\", factorial(5i64));\n}\n",
+    "pythonOutput": "120\n",
+    "rustOutput": "120\n"
+  },
+  {
     "id": "functions",
     "source": "def sum_even(values: list[int]) -> int:\n    total = 0\n    for value in values:\n        if value % 2 == 0:\n            total += value\n    return total\n\nnumbers = [1, 2, 3, 4, 5, 6]\nprint(sum_even(numbers))\nprint(numbers)\n",
     "rust": "fn sum_even(values: &[i64]) -> i64 {\n    let mut total: i64 = 0;\n    for value in values.iter().copied() {\n        if py_mod(value, 2i64) == 0i64 {\n            total = total + value;\n        }\n    }\n    total\n}\n\nfn main() {\n    let numbers: Vec<i64> = vec![1, 2, 3, 4, 5, 6];\n    println!(\"{}\", sum_even(&numbers));\n    println!(\"{:?}\", numbers);\n}\n\nfn py_mod(a: i64, b: i64) -> i64 {\n    let remainder = a.wrapping_rem(b);\n    if remainder != 0 && (remainder < 0) != (b < 0) { remainder + b } else { remainder }\n}\n",
@@ -16,7 +114,7 @@
   {
     "id": "collections",
     "source": "def multiply(a, b):\n    return a * b\n\ndef greet(name: str) -> str:\n    return f\"Welcome, {name}\"\n\nprofile = {\"name\": \"Ashwin\", \"age\": 22, \"height\": 178.5}\nsquares = [n * n for n in range(6) if n % 2 == 0]\n\nprint(greet(\"Ashwin\"))\nprint(profile[\"height\"])\nprint(len(profile))\nprint(squares)\nprint(multiply(sum(squares), 2))\n",
-    "rust": "fn multiply(a: i64, b: i64) -> i64 {\n    a * b\n}\n\nfn greet(name: &str) -> String {\n    (&format!(\"{}{}\", \"Welcome, \", name)).to_string()\n}\n\nfn main() {\n    let profile = PyDict(vec![(\"name\", PyValue::Text(\"Ashwin\")), (\"age\", PyValue::Int(22i64)), (\"height\", PyValue::Float(178.5))]);\n    let squares = (0i64..6i64).filter(|&n| py_mod(n, 2i64) == 0i64).map(|n| n * n).collect::<Vec<i64>>();\n\n    println!(\"{}\", &greet(\"Ashwin\"));\n    println!(\"{}\", profile.get(\"height\"));\n    println!(\"{}\", (profile.len() as i64));\n    println!(\"{:?}\", squares);\n    println!(\"{}\", multiply(squares.iter().sum::<i64>(), 2i64));\n}\n\n#[allow(dead_code)]\n#[derive(Clone, Copy)]\nenum PyValue<'a> {\n    Text(&'a str),\n    Int(i64),\n    Float(f64),\n    Bool(bool),\n}\n\nimpl std::fmt::Display for PyValue<'_> {\n    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {\n        match self {\n            Self::Text(s) => f.write_str(s),\n            Self::Int(n) => write!(f, \"{n}\"),\n            Self::Float(n) => write!(f, \"{n:?}\"),\n            Self::Bool(b) => f.write_str(if *b { \"True\" } else { \"False\" }),\n        }\n    }\n}\n\nimpl std::fmt::Debug for PyValue<'_> {\n    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {\n        match self {\n            Self::Text(s) => write!(f, \"'{}'\", s.escape_debug()),\n            _ => write!(f, \"{self}\"),\n        }\n    }\n}\n\nstruct PyDict<'a>(Vec<(&'a str, PyValue<'a>)>);\n\n#[allow(dead_code)]\nimpl<'a> PyDict<'a> {\n    fn get(&self, key: &str) -> PyValue<'a> {\n        self.0.iter().find(|(k, _)| *k == key).expect(\"missing key\").1\n    }\n\n    fn len(&self) -> usize {\n        self.0.len()\n    }\n}\n\nimpl std::fmt::Debug for PyDict<'_> {\n    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {\n        f.write_str(\"{\")?;\n        for (i, (key, value)) in self.0.iter().enumerate() {\n            if i > 0 { f.write_str(\", \")?; }\n            write!(f, \"'{}': {value:?}\", key.escape_debug())?;\n        }\n        f.write_str(\"}\")\n    }\n}\n\nfn py_mod(a: i64, b: i64) -> i64 {\n    let remainder = a.wrapping_rem(b);\n    if remainder != 0 && (remainder < 0) != (b < 0) { remainder + b } else { remainder }\n}\n",
+    "rust": "fn multiply(a: i64, b: i64) -> i64 {\n    a * b\n}\n\nfn greet(name: &str) -> String {\n    (&format!(\"{}{}\", \"Welcome, \", name)).to_string()\n}\n\nfn main() {\n    let profile = PyDict::new(vec![(\"name\", PyValue::Text(\"Ashwin\")), (\"age\", PyValue::Int(22i64)), (\"height\", PyValue::Float(178.5))]);\n    let squares = (0i64..6i64).filter(|&n| py_mod(n, 2i64) == 0i64).map(|n| n * n).collect::<Vec<i64>>();\n\n    println!(\"{}\", &greet(\"Ashwin\"));\n    println!(\"{}\", profile.get(\"height\"));\n    println!(\"{}\", profile.len() as i64);\n    println!(\"{:?}\", squares);\n    println!(\"{}\", multiply(squares.iter().sum::<i64>(), 2i64));\n}\n\n#[allow(dead_code)]\n#[derive(Clone, Copy)]\nenum PyValue<'a> {\n    Text(&'a str),\n    Int(i64),\n    Float(f64),\n    Bool(bool),\n}\n\nimpl std::fmt::Display for PyValue<'_> {\n    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {\n        match self {\n            Self::Text(s) => f.write_str(s),\n            Self::Int(n) => write!(f, \"{n}\"),\n            Self::Float(n) => write!(f, \"{n:?}\"),\n            Self::Bool(b) => f.write_str(if *b { \"True\" } else { \"False\" }),\n        }\n    }\n}\n\nimpl std::fmt::Debug for PyValue<'_> {\n    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {\n        match self {\n            Self::Text(s) => write!(f, \"'{}'\", s.escape_debug()),\n            _ => write!(f, \"{self}\"),\n        }\n    }\n}\n\nstruct PyDict<'a>(Vec<(&'a str, PyValue<'a>)>);\n\n#[allow(dead_code)]\nimpl<'a> PyDict<'a> {\n    fn new(entries: Vec<(&'a str, PyValue<'a>)>) -> Self {\n        let mut dict = Self(Vec::new());\n        for (key, value) in entries {\n            if let Some(entry) = dict.0.iter_mut().find(|entry| entry.0 == key) {\n                entry.1 = value;\n            } else {\n                dict.0.push((key, value));\n            }\n        }\n        dict\n    }\n\n    fn get(&self, key: &str) -> PyValue<'a> {\n        self.0.iter().find(|(k, _)| *k == key).expect(\"missing key\").1\n    }\n\n    fn is_empty(&self) -> bool {\n        self.0.is_empty()\n    }\n\n    fn len(&self) -> usize {\n        self.0.len()\n    }\n}\n\nimpl std::fmt::Debug for PyDict<'_> {\n    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {\n        f.write_str(\"{\")?;\n        for (i, (key, value)) in self.0.iter().enumerate() {\n            if i > 0 { f.write_str(\", \")?; }\n            write!(f, \"'{}': {value:?}\", key.escape_debug())?;\n        }\n        f.write_str(\"}\")\n    }\n}\n\nfn py_mod(a: i64, b: i64) -> i64 {\n    let remainder = a.wrapping_rem(b);\n    if remainder != 0 && (remainder < 0) != (b < 0) { remainder + b } else { remainder }\n}\n",
     "pythonOutput": "Welcome, Ashwin\n178.5\n3\n[0, 4, 16]\n40\n",
     "rustOutput": "Welcome, Ashwin\n178.5\n3\n[0, 4, 16]\n40\n"
   },
@@ -37,7 +135,7 @@
   {
     "id": "numbers",
     "source": "name = \"Ashwin nair\"\nage = 22\nheight = 178.5\nactive = True\n\nprint(name)\nprint(age)\nprint(height)\nprint(height + age)\nprint(active)\nprint(9 / 2)\n",
-    "rust": "fn main() {\n    let name: &str = \"Ashwin nair\";\n    let age: i64 = 22;\n    let height: f64 = 178.5;\n    let active: bool = true;\n\n    println!(\"{}\", name);\n    println!(\"{}\", age);\n    println!(\"{:?}\", height);\n    println!(\"{:?}\", (height + (age as f64)));\n    println!(\"{}\", if active { \"True\" } else { \"False\" });\n    println!(\"{:?}\", ((9i64 as f64) / (2i64 as f64)));\n}\n",
+    "rust": "fn main() {\n    let name: &str = \"Ashwin nair\";\n    let age: i64 = 22;\n    let height: f64 = 178.5;\n    let active: bool = true;\n\n    println!(\"{}\", name);\n    println!(\"{}\", age);\n    println!(\"{:?}\", height);\n    println!(\"{:?}\", height + (age as f64));\n    println!(\"{}\", if active { \"True\" } else { \"False\" });\n    println!(\"{:?}\", (9i64 as f64) / (2i64 as f64));\n}\n",
     "pythonOutput": "Ashwin nair\n22\n178.5\n200.5\nTrue\n4.5\n",
     "rustOutput": "Ashwin nair\n22\n178.5\n200.5\nTrue\n4.5\n"
   },

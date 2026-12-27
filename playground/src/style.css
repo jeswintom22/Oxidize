@@ -50,15 +50,70 @@ button:hover:not(:disabled) {
   color: #fff;
   background: #ffffff0c;
 }
+button {
+  transition: background-color 160ms ease, color 160ms ease, transform 160ms cubic-bezier(.2,.8,.2,1), box-shadow 160ms ease;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  button:hover:not(:disabled):not(.fleck) {
+    transform: translateY(-1px);
+    box-shadow: 0 3px 9px #10172455;
+  }
+}
 button:disabled {
   opacity: 0.4;
   cursor: default;
 }
 button:focus-visible,
 select:focus-visible,
+a:focus-visible,
+input:focus-visible,
+summary:focus-visible,
 .divider:focus-visible {
   outline: 2px solid #61afef;
   outline-offset: -2px;
+}
+.icon-fade {
+  display: inline-grid;
+  width: 16px;
+  height: 16px;
+}
+.icon-fade svg {
+  grid-area: 1 / 1;
+  opacity: 0;
+  filter: blur(3px);
+  transition: opacity 160ms ease, filter 160ms ease;
+}
+.icon-fade svg.shown { opacity: 1; filter: blur(0); }
+.copy.confirmed { animation: confirm-pulse 280ms ease-out; color: var(--green); }
+@keyframes confirm-pulse {
+  50% { background: #98c37922; }
+}
+.run-progress {
+  height: 3px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--line);
+}
+.run-progress i {
+  display: block;
+  width: 35%;
+  height: 100%;
+  background: var(--accent);
+  animation: run-progress 1.2s ease-in-out infinite;
+}
+@keyframes run-progress {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(290%); }
+}
+button:active:not(:disabled):not(.fleck) { transform: scale(.98); }
+code, pre { font-variant-numeric: slashed-zero; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+  button:active:not(:disabled) { transform: none; }
 }
 svg {
   width: 17px;
@@ -153,7 +208,11 @@ header {
   height: 66px;
   padding: 0 24px 0 15px;
   gap: 44px;
+  flex-shrink: 0;
+  transition: height 200ms ease;
 }
+header.compact { height: 48px; }
+header.compact .brand canvas { width: 36px; height: 36px; }
 .brand {
   color: #f6f7fb;
   font-size: 23px;
@@ -183,7 +242,9 @@ nav .active {
 nav .active:after {
   bottom: 0;
 }
-.active:after {
+nav .active:after,
+.tabbar > .active:after,
+.file-tabs > .active:after {
   content: "";
   position: absolute;
   bottom: -1px;
@@ -299,7 +360,7 @@ nav .active:after {
 .reset {
   margin-left: -12px;
 }
-main {
+.workspace > main {
   flex: 1;
   min-height: 0;
   position: relative;
@@ -706,6 +767,32 @@ dialog {
 }
 dialog::backdrop {
   background: #11151bc9;
+}
+.share-sheet {
+  transform-origin: top right;
+  animation: share-open 180ms ease-out;
+}
+@keyframes share-open {
+  from { opacity: 0; transform: scale(.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+@media (max-width: 760px) {
+  .share-sheet {
+    position: fixed;
+    inset: auto 0 0;
+    margin: 0;
+    width: 100%;
+    max-width: none;
+    border-radius: 18px 18px 0 0;
+    transform-origin: bottom center;
+    animation: sheet-spring 360ms ease-out;
+  }
+  .share-sheet article { padding-bottom: max(24px, env(safe-area-inset-bottom)); }
+}
+@keyframes sheet-spring {
+  0% { transform: translateY(100%); }
+  72% { transform: translateY(-8px); }
+  100% { transform: translateY(0); }
 }
 article {
   padding: 23px;

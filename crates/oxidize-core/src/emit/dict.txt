@@ -3,8 +3,24 @@ struct PyDict<'a>(Vec<(&'a str, PyValue<'a>)>);
 
 #[allow(dead_code)]
 impl<'a> PyDict<'a> {
+    fn new(entries: Vec<(&'a str, PyValue<'a>)>) -> Self {
+        let mut dict = Self(Vec::new());
+        for (key, value) in entries {
+            if let Some(entry) = dict.0.iter_mut().find(|entry| entry.0 == key) {
+                entry.1 = value;
+            } else {
+                dict.0.push((key, value));
+            }
+        }
+        dict
+    }
+
     fn get(&self, key: &str) -> PyValue<'a> {
         self.0.iter().find(|(k, _)| *k == key).expect("missing key").1
+    }
+
+    fn is_empty(&self) -> bool {
+        self.0.is_empty()
     }
 
     fn len(&self) -> usize {

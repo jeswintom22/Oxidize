@@ -1,8 +1,8 @@
 import { download } from "./export";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { Gallery, type Mode } from "../fleck/Fleck";
-export type Page = "Settings" | "Docs" | "Menu";
+export type Page = "Settings" | "Menu" | "Share";
 export function Dialog({
   page,
   show,
@@ -13,6 +13,7 @@ export function Dialog({
   goLearn,
   goHome,
   rust,
+  shareLink,
 }: {
   page: Page;
   show: (p: Page | null) => void;
@@ -23,14 +24,17 @@ export function Dialog({
   goLearn: () => void;
   goHome: () => void;
   rust: string;
+  shareLink?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const [copied, setCopied] = useState(false);
   useEffect(() => {
     ref.current?.showModal();
   }, []);
   return (
     <dialog
       ref={ref}
+      className={page === "Share" ? "share-sheet" : undefined}
       onCancel={() => show(null)}
       onClick={(e) => {
         if (e.target === ref.current) show(null);
@@ -44,6 +48,23 @@ export function Dialog({
             <X />
           </button>
         </div>
+        {page === "Share" && (
+          <>
+            <p>The link contains your Python source. Anyone with the link can read it. Review it for secrets before sharing.</p>
+            {shareLink ? (
+              <>
+                <label>Playground link
+                  <input aria-label="Playground link" readOnly value={shareLink} onFocus={e => e.currentTarget.select()} />
+                </label>
+                <button className="lesson" onClick={async () => {
+                  try { await navigator.clipboard.writeText(shareLink); setCopied(true); }
+                  catch { setCopied(false); }
+                }}>{copied ? "Link copied" : "Copy link"}</button>
+                <p>Links are created locally. Opening a link asks before replacing your draft.</p>
+              </>
+            ) : <p>This program exceeds the 6,000-byte sharing limit. Download it instead.</p>}
+          </>
+        )}
         {page === "Settings" && (
           <>
             <label>
@@ -93,9 +114,6 @@ export function Dialog({
             >
               Learn Rust
             </button>
-            <button className="lesson" onClick={() => show("Docs")}>
-              Docs
-            </button>
             <button className="lesson" onClick={() => show("Settings")}>
               Settings
             </button>
@@ -109,67 +127,6 @@ export function Dialog({
                 </button>
               </>
             )}
-          </>
-        )}
-        {page === "Docs" && (
-          <>
-            <h3>Write and run</h3>
-            <p>
-              Live translation happens in this tab. Error Lens highlights the
-              first problem. Use Apply fix or Ctrl + . when a repair is
-              available. Undo it with Ctrl + Z.
-            </p>
-            <p>
-              {import.meta.env.VITE_STATIC_DEMO === "true" ? "In the public demo, translation runs locally in your browser. Download the generated Rust to execute it locally." : <>Run sends your Python to this Oxidize server to compile the
-              generated Rust. Python and Rust run in separate WebAssembly
-              workers in your browser. Enter input lines in Output before
-              running. Each program gets five seconds and 64 KiB of output.</>}
-            </p>
-            <p>
-              Learn Rust keeps examples and recorded tests separate from your
-              draft. Share copies Python to your clipboard.
-            </p>
-            <h3>Supported Python</h3>
-            <p>
-              Use integers, floats, booleans, strings, simple f-strings, lists,
-              string-key dictionaries, arithmetic, comparisons, if / else, for,
-              while and filtered integer list comprehensions. Try print, sum,
-              len, range and append.
-            </p>
-            <p>
-              Functions take positional parameters. Unannotated parameters
-              default to int. Use local bindings, loops and conditions with one
-              final return. A single append of a literal before return gives the
-              function an exclusive borrow.
-            </p>
-            <p>
-              Rust i64 has a fixed range. Python integers can grow larger. Avoid
-              overflow and shared mutable aliases. Generators, classes, imports
-              and arbitrary Python packages are outside this subset.
-            </p>
-            <h3>Run with Cargo</h3>
-            <p>
-              Install Rust and Cargo from{" "}
-              <a href="https://rustup.rs/" target="_blank" rel="noreferrer">
-                rustup.rs
-              </a>
-              . Save the Cargo project, extract the ZIP and open the folder
-              containing Cargo.toml in a terminal.
-            </p>
-            <button
-              className="lesson"
-              disabled={!rust}
-              onClick={() => download(rust, true)}
-            >
-              Download Cargo project
-            </button>
-            <p>
-              Review src/main.rs before running the code. Cargo.toml describes
-              the package. Run these commands inside the package folder.
-            </p>
-            <pre>{"cargo check\ncargo run\ncargo build --release"}</pre>
-            <p>For a single downloaded file on Windows, use PowerShell.</p>
-            <pre>{"rustc --edition=2021 main.rs -o demo.exe\n.\\demo.exe"}</pre>
           </>
         )}
       </article>

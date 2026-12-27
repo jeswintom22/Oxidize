@@ -7,13 +7,15 @@ type Grip = {
   rect: DOMRect;
   moving: boolean;
 };
-type Reaction = "dragging" | "landing" | "click-reaction" | null;
+type Reaction = "dragging" | "landing" | "click-reaction" | "easter-egg" | null;
 
 // Keep the layout slot in place while the sprite follows the captured pointer.
 export function useDrag() {
   const grip = useRef<Grip | null>(null);
+  const taps = useRef<number[]>([]);
   const suppressClick = useRef(false);
   const [reaction, set] = useState<Reaction>(null);
+  const [playback, restart] = useState(0);
   const [style, position] = useState<CSSProperties>();
   function start(e: PointerEvent<HTMLButtonElement>) {
     if (!e.isPrimary || e.button !== 0) return;
@@ -60,6 +62,7 @@ export function useDrag() {
   return {
     style,
     reaction,
+    playback,
     finish: () => set(null),
     handlers: {
       onPointerDown: start,
@@ -68,7 +71,13 @@ export function useDrag() {
       onPointerCancel: end,
       onLostPointerCapture: end,
       onClick: (e: React.MouseEvent) => {
-        if (!suppressClick.current || e.detail === 0) set("click-reaction");
+        if (!suppressClick.current || e.detail === 0) {
+          const now = performance.now();
+          taps.current = [...taps.current.filter((t) => now - t < 1800), now];
+          set(taps.current.length >= 5 ? "easter-egg" : "click-reaction");
+          if (taps.current.length >= 5) taps.current = [];
+          restart((n) => n + 1);
+        }
         suppressClick.current = false;
       },
     },

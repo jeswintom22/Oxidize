@@ -23,6 +23,24 @@ pub(super) fn walk(
                 }
                 env.insert(n.clone(), v);
             }
+            Action::Unpack(ids, values, _) => {
+                let evaluated = values
+                    .iter()
+                    .map(|v| eval(v, p, env))
+                    .collect::<Option<Vec<_>>>()?;
+                for (id, v) in ids.iter().zip(evaluated) {
+                    env.insert(id.clone(), v)
+                }
+            }
+            Action::Store(n, value, index) => {
+                let x = eval(value, p, env)?.int()?;
+                let i = eval(index, p, env)?.int()?;
+                let Value::List(xs) = env.get_mut(n)? else {
+                    return None;
+                };
+                let i = if i < 0 { xs.len() as i64 + i } else { i };
+                *xs.get_mut(usize::try_from(i).ok()?)? = x;
+            }
             Action::Append(n, e) => {
                 let item = eval(e, p, env)?.int()?;
                 if let Value::List(xs) = env.get_mut(n)? {
@@ -43,25 +61,67 @@ pub(super) fn walk(
                     other => return Some(other),
                 }
             }
-            Action::For(id, iter, body) => {
-                let values: Box<dyn Iterator<Item = Value>> = match iter {
-                    Iter::Range(start, end) => Box::new(
-                        (eval(start, p, env)?.int()?..eval(end, p, env)?.int()?).map(Value::Int),
-                    ),
-                    Iter::Values(xs) => Box::new(eval(xs, p, env)?.sequence()?.into_iter()),
-                };
-                for value in values {
-                    env.insert(id.clone(), value);
-                    if matches!(walk(p, body, env, out, budget)?, Flow::Break) {
+            Action::Match(subject, arms) => {
+                let value = eval(subject, p, env)?;
+                for arm in arms {
+                    let matched = if let Some(patterns) = &arm.patterns {
+                        let mut found = false;
+                        for pattern in patterns {
+                            if eval(pattern, p, env)? == value {
+                                found = true;
+                                break;
+                            }
+                        }
+                        found
+                    } else {
+                        true
+                    };
+                    if matched
+                        && arm
+                            .guard
+                            .as_ref()
+                            .map(|g| eval(g, p, env)?.truth())
+                            .unwrap_or(Some(true))?
+                    {
+                        match walk(p, &arm.body, env, out, budget)? {
+                            Flow::Next => (),
+                            other => return Some(other),
+                        }
                         break;
                     }
                 }
-                env.remove(id);
             }
-            Action::While(c, body) => {
+            Action::For(id, iter, body, otherwise, reuse) => {
+                let mut complete = true;
+                for value in sequence(iter, p, env)? {
+                    env.insert(id.clone(), value);
+                    if matches!(walk(p, body, env, out, budget)?, Flow::Break) {
+                        complete = false;
+                        break;
+                    }
+                }
+                if matches!(reuse, LoopTarget::Local) {
+                    env.remove(id);
+                }
+                if complete {
+                    match walk(p, otherwise, env, out, budget)? {
+                        Flow::Next => (),
+                        other => return Some(other),
+                    }
+                }
+            }
+            Action::While(c, body, otherwise) => {
+                let mut complete = true;
                 while eval(c, p, env)?.truth()? {
                     if matches!(walk(p, body, env, out, budget)?, Flow::Break) {
+                        complete = false;
                         break;
+                    }
+                }
+                if complete {
+                    match walk(p, otherwise, env, out, budget)? {
+                        Flow::Next => (),
+                        other => return Some(other),
                     }
                 }
             }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+export const canRun = import.meta.env.VITE_STATIC_DEMO !== "true";
 type Result = { stdout: string; stderr: string; exit: number };
 type State = {
   source: string;
@@ -95,7 +96,7 @@ export function useRun(source: string, rust: string, stdin: string) {
     set({ source, stdin, phase: "Starting Python…" });
     const timeout = setTimeout(() => c.abort(), 45000);
     try {
-      const python = fetch(import.meta.env.BASE_URL + "python.wasm", { signal }).then(async (r) => {
+      const python = fetch("/python.wasm", { signal }).then(async (r) => {
         if (!r.ok) throw Error("Python runtime unavailable.");
         return execute(await r.arrayBuffer(), input, signal, source);
       });

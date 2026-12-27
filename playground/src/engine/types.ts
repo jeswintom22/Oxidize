@@ -20,6 +20,8 @@ export interface Hint {
   insert: string;
 }
 export interface Diagnostic {
+  code: string;
+  severity: "error";
   hint?: Hint;
   kind: string;
   message: string;

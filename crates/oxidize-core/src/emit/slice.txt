@@ -1,0 +1,19 @@
+
+fn py_slice<T: Copy>(items: &[T], start: Option<i64>, stop: Option<i64>, step: i64) -> Vec<T> {
+    assert_ne!(step, 0, "slice step cannot be zero");
+    let n = items.len() as i64;
+    let (first, last) = if step < 0 { (n - 1, -1) } else { (0, n) };
+    let bound = |i: i64| {
+        let i = if i < 0 { n + i } else { i };
+        i.clamp(first.min(last), first.max(last))
+    };
+    let mut i = start.map(bound).unwrap_or(first);
+    let end = stop.map(bound).unwrap_or(last);
+    let mut result = Vec::new();
+    while if step > 0 { i < end } else { i > end } {
+        result.push(items[i as usize]);
+        let Some(next) = i.checked_add(step) else { break };
+        i = next;
+    }
+    result
+}

@@ -33,7 +33,8 @@ export function CopyButton({
   const [status, set] = useState("");
   return (
     <button
-      className="copy"
+      className={"copy" + (status === "Copied" ? " confirmed" : "")}
+      aria-live="polite"
       disabled={disabled || !text}
       onClick={async () => {
         try {
@@ -45,7 +46,10 @@ export function CopyButton({
         setTimeout(() => set(""), 1800);
       }}
     >
-      {status === "Copied" ? <Check /> : <Copy />}
+      <span className="icon-fade" aria-hidden="true">
+        <Copy className={status === "Copied" ? "" : "shown"} />
+        <Check className={status === "Copied" ? "shown" : ""} />
+      </span>
       {status || label}
     </button>
   );

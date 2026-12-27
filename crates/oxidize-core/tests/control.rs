@@ -21,8 +21,8 @@ fn control_and_limits() {
     for source in [
         "a = [2]\nfor n in a:\n    a.append(n)",
         "a=[]\na.append()",
-        "if 1:\n    print(3)",
-        "x=1\nx=True",
+        "if 1:\n    print(missing)",
+        "x=1\nif True:\n    x=True",
     ] {
         assert!(!translate(source).diagnostics.is_empty(), "{source}")
     }

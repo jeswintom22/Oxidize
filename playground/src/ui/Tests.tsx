@@ -1,5 +1,7 @@
 import { CheckCircle2, MinusCircle, XCircle } from "lucide-react";
 import records from "../verified.json";
+import { useEffect, useRef, useState } from "react";
+import { canRun } from "../run/useRun";
 export type RecordResult = (typeof records)[number];
 export const evidence = (source: string, rust: string) =>
   records.find((r) => r.source === source && r.rust === rust);
@@ -7,14 +9,42 @@ export function Tests({
   record,
   failed,
   pending,
-  openDocs,
+  source,
 }: {
   record?: RecordResult;
   failed: boolean;
   pending: boolean;
-  openDocs: () => void;
+  source: string;
 }) {
   const match = record && record.pythonOutput === record.rustOutput;
+  const worker = useRef<Worker | null>(null);
+  const [measurement, setMeasurement] = useState("");
+  const [checkedSource, setCheckedSource] = useState<string>();
+  const [measuring, setMeasuring] = useState(false);
+  useEffect(() => {
+    setMeasurement("");
+    setMeasuring(false);
+    return () => { worker.current?.terminate(); worker.current = null; };
+  }, [source]);
+  function benchmark() {
+    worker.current?.terminate();
+    const w = new Worker(new URL("../engine/worker.ts", import.meta.url), { type: "module" });
+    worker.current = w;
+    setMeasuring(true);
+    setMeasurement("");
+    const finish = (message: string) => {
+      w.terminate();
+      if (worker.current === w) worker.current = null;
+      setMeasurement(message);
+      setMeasuring(false);
+    };
+    w.onmessage = ({ data }) => {
+      const b = data.benchmark;
+      finish(b ? `Translation: ${b.milliseconds.toFixed(2)} ms/sample · ${b.samples} samples · ${b.warmup} warmups. Includes Wasm and JSON transfer.` : data.error || "Benchmark failed.");
+    };
+    w.onerror = () => finish("Benchmark worker failed.");
+    w.postMessage({ id: 1, source, benchmark: true });
+  }
   return (
     <section className="tests">
       <div>
@@ -34,11 +64,22 @@ export function Tests({
             ? "Local fixture run · " +
               record.id +
               ". Both programs ran for these exact sources. Results apply only to this case."
-            : "This edit differs from the recorded lesson. Use Run for live output or reset the example for its saved checks."}
+            : canRun
+              ? "This edit differs from the recorded lesson. Use Run for live output or reset the example for its saved checks."
+              : "This edit has no recorded result. Run it locally or reset the example for its saved checks."}
         </p>
-        <button className="text-link" onClick={openDocs}>
-          How to run locally →
+        <details className="local-instructions">
+          <summary>Run locally</summary>
+          <p>Save the generated code as main.rs, then compile and run it in a terminal.</p>
+          <pre>{"rustc --edition=2021 main.rs\n./main"}</pre>
+          <p>On Windows, run .\main.exe after compiling.</p>
+        </details>
+        <button className="text-link" disabled={pending || failed || !source.trim()} onClick={() => setCheckedSource(source)}>
+          Check saved test cases →
         </button>
+        {checkedSource === source && <p role="status">
+          {record ? `Found the recorded case “${record.id}”.` : "No saved test case matches this source."}
+        </p>}
       </div>
       <div className="checks">
         {[
@@ -70,6 +111,12 @@ export function Tests({
             </div>
           );
         })}
+      </div>
+      <div>
+        <button className="text-link" disabled={pending || failed || !source.trim() || measuring} onClick={benchmark}>
+          {measuring ? "Measuring…" : "Benchmark translation"}
+        </button>
+        {measurement && <p role="status">{measurement}</p>}
       </div>
       {record && (
         <div className="results">

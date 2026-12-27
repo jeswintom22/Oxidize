@@ -1,4 +1,5 @@
 import type { RunState } from "../run/useRun";
+import { canRun } from "../run/useRun";
 import { Terminal } from "lucide-react";
 export function Output({
   state,
@@ -11,7 +12,15 @@ export function Output({
   setInput: (s: string) => void;
   valid: boolean;
 }) {
-  if (import.meta.env.VITE_STATIC_DEMO === "true") return <section className="console"><p>Live transpilation works in this demo. Running Rust requires the local compile service. Download the generated Cargo project to compile and run locally.</p></section>;
+  if (!canRun) {
+    return (
+      <section className="streams">
+        <strong>Browser execution is unavailable in this preview</strong>
+        <p>Download the generated main.rs, then compile and run it locally.</p>
+        <pre>rustc --edition=2021 main.rs</pre>
+      </section>
+    );
+  }
   const py = state?.python,
     rs = state?.rust;
   const complete =
@@ -33,6 +42,7 @@ export function Output({
         </span>
       </div>
       <div className="streams" aria-live="polite">
+        {state?.phase && <div className="run-progress" role="progressbar" aria-label={state.phase}><i /></div>}
         <strong>
           {state?.phase ||
             (state?.error

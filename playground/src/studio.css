@@ -253,6 +253,7 @@ dialog a {
 .failure {
   color: var(--coral);
 }
+
 footer span:first-child svg.lucide-circle-alert {
   color: var(--coral);
 }
@@ -446,3 +447,9 @@ footer span:first-child svg.lucide-circle-alert {
 .wrapped-lens{position:absolute;left:0;z-index:3;background:transparent}
 .pane .editor .wrapped-lens .inline-issue{padding-left:16px}
 @media(max-width:760px){.pane .editor .inline-issue{padding-left:15px}}
+
+.workspace:not([hidden]){display:contents}
+.workspace[hidden]{display:none}
+.draft-switch{font-size:13px}
+@media(max-width:890px){.draft-switch span{display:none}.draft-switch{padding:4px}.toolbar:has(.draft-switch) .live{display:none}}
+@media(max-width:510px){.toolbar:has(.draft-switch){gap:5px;padding-inline:7px}.toolbar:has(.draft-switch) .toggle{font-size:11px;gap:4px}.toolbar:has(.draft-switch) .picker select{max-width:29vw}.toolbar:has(.draft-switch) .toggle i{width:26px}.toolbar:has(.draft-switch) button{padding-inline:3px}}

@@ -1,0 +1,6 @@
+
+fn py_range(start: i64, stop: i64, step: i64) -> impl Iterator<Item = i64> {
+    assert_ne!(step, 0, "range step cannot be zero");
+    std::iter::successors(Some(start), move |n| n.checked_add(step))
+        .take_while(move |&n| if step > 0 { n < stop } else { n > stop })
+}

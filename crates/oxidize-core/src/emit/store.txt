@@ -1,0 +1,5 @@
+
+fn py_store(value: i64, index: i64, items: &mut [i64]) {
+    let i = if index < 0 { items.len() as i64 + index } else { index };
+    items[usize::try_from(i).expect("list index out of range")] = value;
+}

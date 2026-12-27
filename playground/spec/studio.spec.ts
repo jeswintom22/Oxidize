@@ -16,8 +16,8 @@ test("empty playground, Error Lens, repairs, undo, learn and draft isolation", a
   page: p,
 }) => {
   p.on("pageerror", (e) => console.log("Page error", e.message));
-  await p.goto("/");
-  await expect(btn(p, "Tests")).toHaveCount(0);
+  await p.goto("/#/editor");
+  await expect(btn(p, "Test cases")).toBeVisible();
   await expect(p.locator(".placeholder").first()).toBeVisible();
   await put(p, valid);
   await expect(p.locator(".output pre")).toHaveText("50");
@@ -49,7 +49,10 @@ test("empty playground, Error Lens, repairs, undo, learn and draft isolation", a
   await p.keyboard.press("Control+.");
   await expect(p.locator(".output pre")).toHaveText("hello");
   await btn(p, "Learn Rust").click();
-  await btn(p, "Tests").click();
+  await p.getByLabel("Search topics").fill("Borrowing a list");
+  await p.getByRole("link", { name: "Open topic" }).click();
+  await btn(p,"Open in editor").click();
+  await btn(p, "Test cases").click();
   await expect(p.getByText("Outputs match")).toBeVisible();
   await btn(p, "Playground").click();
   await expect(p.locator(".output pre")).toHaveText("hello");
@@ -63,7 +66,7 @@ test("runs edited Python and compiled Rust in the browser with stdin", async ({
   page: p,
 }) => {
   p.on("pageerror", (e) => console.log("Page error", e.message));
-  await p.goto("/");
+  await p.goto("/#/editor");
   await put(p, valid.replace("20", "25"));
   await expect(p.locator(".output pre")).toHaveText("55");
   await btn(p, "Run").click();
@@ -90,7 +93,7 @@ test("runs edited Python and compiled Rust in the browser with stdin", async ({
 });
 test("lens wraps on a phone", async ({ page: p }) => {
   await p.setViewportSize({ width: 390, height: 844 });
-  await p.goto("/");
+  await p.goto("/#/editor");
   await put(p, broken);
   await expect(btn(p, "Fix")).toBeVisible();
   await p.screenshot({ path: "test-results/phone-lens.png" });
@@ -103,7 +106,7 @@ test("lens wraps on a phone", async ({ page: p }) => {
 test("Run reports limits and resets output after an edit", async ({
   page: p,
 }) => {
-  await p.goto("/");
+  await p.goto("/#/editor");
   await put(p, 'while True:\n    print("sample")');
   await expect(btn(p, "Run")).toBeEnabled();
   await btn(p, "Run").click();
@@ -118,7 +121,7 @@ test("Run reports limits and resets output after an edit", async ({
 test("long lines get their own hint row and unsupported code has no automatic edit", async ({
   page: p,
 }) => {
-  await p.goto("/");
+  await p.goto("/#/editor");
   await put(
     p,
     "if " +

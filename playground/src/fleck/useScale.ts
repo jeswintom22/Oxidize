@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 
-// The resting silhouette is centered near (24, 26) in a 48px cell.
+// The resting silhouette is centered near (21, 26) in a 48px cell.
 // Keep one anchor for every frame, including gestures that extend outside it.
 export function useScale(enabled: boolean) {
   const slot = useRef<HTMLDivElement>(null);
@@ -25,7 +25,7 @@ export function useScale(enabled: boolean) {
         "--cell": 48 * scale + "px",
         "--fleck-width": side + "px",
         "--fleck-height": side + "px",
-        "--fleck-left": Math.round(side / 2 - 24 * scale) + "px",
+        "--fleck-left": Math.round(side / 2 - 21 * scale) + "px",
         "--fleck-top": Math.round(side / 2 - 26 * scale) + "px",
       } as CSSProperties);
     };
