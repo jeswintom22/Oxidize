@@ -6,12 +6,18 @@ import { useAmbient } from "./useAmbient";
 export { frameAt } from "./timing";
 export type Mode = "animated" | "static" | "hidden";
 type Clips = Record<string, Clip>;
-const sheet = new Image();
-sheet.src = `${import.meta.env.BASE_URL}fleck/Fleck-Sprites.png`;
-const assets = Promise.all([
-  fetch(`${import.meta.env.BASE_URL}fleck/Fleck.json`).then((r) => r.json()),
-  sheet.decode(),
-]).then(([data]) => data.animations as Clips);
+export const fleckEnabled = import.meta.env.VITE_STATIC_DEMO !== "true";
+let assets: Promise<{ clips: Clips; sheet: HTMLImageElement }> | undefined;
+function loadAssets() {
+  if (assets) return assets;
+  const sheet = new Image();
+  sheet.src = `${import.meta.env.BASE_URL}fleck/Fleck-Sprites.png`;
+  assets = Promise.all([
+    fetch(`${import.meta.env.BASE_URL}fleck/Fleck.json`).then((r) => r.json()),
+    sheet.decode(),
+  ]).then(([data]) => ({ clips: data.animations as Clips, sheet }));
+  return assets;
+}
 
 export function Fleck({
   motion,
@@ -42,8 +48,8 @@ export function Fleck({
     const media = matchMedia("(prefers-reduced-motion: reduce)");
     const play = () => {
       cancelAnimationFrame(raf);
-      assets
-        .then((clips) => {
+      loadAssets()
+        .then(({ clips, sheet }) => {
           if (disposed) return;
           const ctx = node.getContext("2d")!;
           ctx.imageSmoothingEnabled = false;
@@ -131,7 +137,7 @@ export function Gallery() {
   const [selected, setSelected] = useState("idle");
   const [replay, setReplay] = useState(0);
   useEffect(() => {
-    assets.then(setClips);
+    void loadAssets().then(({ clips }) => setClips(clips), () => {});
   }, []);
   return (
     <section className="gallery">

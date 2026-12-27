@@ -1,7 +1,7 @@
 import { download } from "./export";
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
-import { Gallery, type Mode } from "../fleck/Fleck";
+import { fleckEnabled, Gallery, type Mode } from "../fleck/Fleck";
 export type Page = "Settings" | "Menu" | "Share";
 export function Dialog({
   page,
@@ -78,20 +78,24 @@ export function Dialog({
               />
               {size}px
             </label>
-            <label>
-              Fleck{" "}
-              <select
-                value={mode}
-                onChange={(e) => setMode(e.target.value as Mode)}
-              >
-                <option value="animated">Animated</option>
-                <option value="static">Static</option>
-                <option value="hidden">Hidden</option>
-              </select>
-            </label>
-            <h3>Animation library</h3>
-            <Gallery />
-            <p>Reduced motion follows your device settings.</p>
+            {fleckEnabled && (
+              <>
+                <label>
+                  Fleck{" "}
+                  <select
+                    value={mode}
+                    onChange={(e) => setMode(e.target.value as Mode)}
+                  >
+                    <option value="animated">Animated</option>
+                    <option value="static">Static</option>
+                    <option value="hidden">Hidden</option>
+                  </select>
+                </label>
+                <h3>Animation library</h3>
+                <Gallery />
+                <p>Reduced motion follows your device settings.</p>
+              </>
+            )}
           </>
         )}
         {page === "Menu" && (

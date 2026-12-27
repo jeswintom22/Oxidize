@@ -1,6 +1,6 @@
 # Oxidize — project handoff
 
-**Start here.** Build a working Python-to-Rust learning playground for Ashwin Salil Nair. Read this file and inspect the accompanying `Fleck-Pack.zip`. The ZIP contains the mascot assets and a sprite viewer. The core, CLI and playground already exist; extend the implementation and preserve working features. A new chat should be able to start with these two files alone.
+**Start here.** Build a working Python-to-Rust learning playground for Ashwin Salil Nair. Read this file and inspect the accompanying `Oxy-Pack.zip`. The ZIP contains the mascot assets and a sprite viewer. The transpiler and playground still need to be built. A new chat should be able to start with these two files alone.
 
 If Ashwin asks you to build Oxidize, inspect the workspace, preserve existing work, then implement, run and test the project. Do not stop at a plan or a static mockup. If there is an existing implementation, continue from it. Keep this file at the project root. Follow any newer instructions from Ashwin.
 
@@ -14,7 +14,7 @@ The primary experience is a browser playground. A reusable Rust engine powers bo
 
 1. Create the Rust core and CLI. Parse real Python, infer a small set of types, emit readable Rust, and return diagnostics and mappings between the two sources.
 2. Expose the same engine through WebAssembly. Build the split editor, linked highlights and Explain panel. Editing input must change output. Never return a canned translation for the example.
-3. Add the Memory walkthrough and Tests panel. Integrate Fleck from the supplied assets throughout the working flow.
+3. Add the Memory walkthrough and Tests panel. Integrate Oxy from the supplied assets throughout the working flow.
 4. Run the tests, check desktop and mobile layouts, and deliver the runnable source, lockfiles, assets, README and exact Windows PowerShell setup commands. Report what actually runs, any missing dependencies and remaining limitations.
 
 The suggested stack and sequencing below are implementation defaults. Preserve the product behaviour, approved visual direction and character if a technical choice needs to change.
@@ -68,15 +68,15 @@ Recreate the feel of a compact desktop code editor in a web page. Prioritize edi
 
 | Element | Direction |
 | --- | --- |
-| Header | Fleck icon and Oxidize wordmark on the left, Playground, Learn and Docs navigation, then settings, Share and a compact orange Run button. Only show working actions or clearly indicate unavailable features. |
+| Header | Oxy icon and Oxidize wordmark on the left, Playground, Learn and Docs navigation, then settings, Share and a compact orange Run button. Only show working actions or clearly indicate unavailable features. |
 | Toolbar | Example selector, Live translation status and a Link lines toggle. |
 | Desktop workspace | Equal-width resizable panes. Editable `main.py` on the left, generated read-only `main.rs` with Copy on the right. Line numbers, syntax highlighting and a subtle amber highlight with an orange gutter mark on linked lines. |
-| Lower panel | Resizable drawer using roughly the bottom third. Explain, Memory and Tests tabs. In Explain, put Fleck and the explanation on the left and output on the right. Include previous and next controls for mapped steps. |
+| Lower panel | Resizable drawer using roughly the bottom third. Explain, Memory and Tests tabs. In Explain, put Oxy and the explanation on the left and output on the right. Include previous and next controls for mapped steps. |
 | Small screens | Switch between Python and Rust with tabs and preserve cursor and scroll state. Place the explanation underneath. Test keyboard focus, touch controls and horizontal overflow on an iPhone-sized viewport. |
 | Style | Slate editor `#282C34`, chrome `#21252B`, separators `#3E4451`, text `#ABB2BF`, accent `#FF9852`. Keep panels flat, with thin borders and minimal decoration. |
 | Syntax | Purple `#C678DD`, blue `#61AFEF`, green `#98C379`, gold `#E5C07B`, coral `#E06C75`, cyan `#56B6C2`. |
 
-Use the old mockups for layout if supplied. Their crab, snake or other early mascots are obsolete. The ZIP defines Fleck.
+Use the old mockups for layout if supplied. Their crab, snake or other early mascots are obsolete. The ZIP defines Oxy.
 
 ### Memory tab
 
@@ -102,25 +102,25 @@ Keep transpilation local and deterministic, with no API key or LLM required. Bro
 | `crates/oxidize-cli/` | CLI using the shared core. Start with `oxidize main.py`, `--explain` and `--output main.rs`. |
 | `crates/oxidize-wasm/` | Thin Wasm bindings exposing structured results to the web worker |
 | `playground/` | React, TypeScript, Vite and Monaco Editor. Use a worker for translation, debounce edits and discard stale responses. |
-| `playground/public/fleck/` | Original `Fleck.json` and `Fleck-Sprites.png` together |
+| `playground/public/oxy/` | Original `Oxy.json` and `Oxy-Sprites.png` together |
 | `examples/` and `tests/` | Paired programs, expected diagnostics, source span tests and output comparisons |
 
 Evaluate a Rust Python parser such as RustPython Parser against the chosen Wasm target early. Start with annotated functions, integer literals and homogeneous integer lists, assignment, calls, `sum`, `return` and `print`. Grow into arithmetic, conditionals, loops, strings, comprehensions and other collections with tests. Document where `i64` differs from Python's arbitrary-precision integers. Check mutation and aliasing before emitting borrows. Avoid introducing copies just to silence ownership errors.
 
 Return generated Rust, diagnostics, Python and Rust source ranges, explanatory text and optional memory events from the same analysis. Map ranges even when one statement becomes multiple lines. Convert byte offsets correctly for the editor, including Unicode. Keep native formatter dependencies outside the browser path.
 
-## Fleck — approved character and assets
+## Oxy — approved character and assets
 
-Use the supplied **Fleck-Pack.zip**. Look for the attachment by filename, including in an already extracted folder. If unavailable, continue the independent compiler and interface work and tell Ashwin which asset is missing. Never silently substitute a new character.
+Use the supplied **Oxy-Pack.zip**. Look for the attachment by filename, including in an already extracted folder. If unavailable, continue the independent compiler and interface work and tell Ashwin which asset is missing. Never silently substitute a new character.
 
-Fleck is the original small, chubby rusty-spotted cat mascot, with a blue snake companion. Preserve the supplied Fleck sprites and animation manifest.
+Oxy is the chunky 8-bit baby Minotaur with a huge blue head, yellow markings, steel horns, cyan muzzle, broad grin, short limbs, orange chest gear and blue-and-yellow living serpent tail. **Keep the goofy eyes that look in different directions.** Ashwin specifically chose them. One eye watches Python, the other watches Rust. Preserve the independent snake reactions, proportions, colours and silhouettes. Do not redraw the character, align the pupils, add permanent blacksmith clothes or replace the sprites with CSS rotations. Props already appear where appropriate.
 
 The supplied archive was checked against this inventory.
 
 | Archive entry | Use |
 | --- | --- |
-| `Fleck-Sprites.png` | Transparent 768 × 1440 PNG, 16 columns and 30 rows of 48 × 48 cells. There are 276 active frames. Unused cells are transparent. |
-| `Fleck.json` | Runtime manifest. Read the `animations` object keyed by the exact IDs below. Each entry has `title`, `row`, `frameCount`, `frameDurationMs`, `loop`, `strip` and `frames`. |
+| `Oxy-Sprites.png` | Transparent 768 × 1440 PNG, 16 columns and 30 rows of 48 × 48 cells. There are 276 active frames. Unused cells are transparent. |
+| `Oxy.json` | Runtime manifest. Read the `animations` object keyed by the exact IDs below. Each entry has `title`, `row`, `frameCount`, `frameDurationMs`, `loop`, `strip` and `frames`. |
 | `strips/<id>.png` | 30 individual horizontal strips for integration or inspection |
 | `gifs/<id>.gif` | 30 standalone animated previews |
 | `Preview.html` | Offline reference viewer. Extract the archive before opening. It repeats every clip for inspection. The application should respect the manifest's loop flags. |
@@ -159,8 +159,8 @@ Rows are zero-based. The timings and frame counts come from the supplied manifes
 | 21 | `confused` | 8 | 140 | Loop | Unsupported or ambiguous construct |
 | 22 | `frustrated` | 10 | 130 | Once | Repeated failure, used sparingly |
 | 23 | `laughing` | 8 | 110 | Loop | Playful interaction |
-| 24 | `click-reaction` | 8 | 110 | Once | Click or tap Fleck |
-| 25 | `dragging` | 8 | 110 | Loop | Drag Fleck if enabled |
+| 24 | `click-reaction` | 8 | 110 | Once | Click or tap Oxy |
+| 25 | `dragging` | 8 | 110 | Loop | Drag Oxy if enabled |
 | 26 | `landing` | 6 | 100 | Once | Release after dragging |
 | 27 | `sleeping` | 10 | 160 | Loop | Extended inactivity |
 | 28 | `waking-up` | 10 | 130 | Once | Resume after sleeping |
