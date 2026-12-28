@@ -2,6 +2,8 @@
 
 ## Latest checkpoint · 28 December 2026
 
+- **Renamed repository and main handoff.** Ashwin confirmed `nrashwin04/oxidise` is the canonical GitHub repository and explicitly requested the changes on `main`. GitHub confirmed the new repository name and push access. The publication checkout uses the new remote URL. The reviewed workspace commit `90bd811` is the basis for the fast-forward, and a push to `main` triggers the existing GitHub Pages workflow for `oxidise.dev`.
+
 - **Workspace handoff to GitHub.** The local folder has no Git metadata, so the publication checkout was based on `nrashwin04/Oxidize` at `0340666`. The handoff branch is `codex/oxidise-workspace-updates`. It includes project changes and design assets, and keeps the existing repository license, documentation, and documentation GIFs that were absent from the local folder. Rust workspace tests and the offline playground suite passed. The previous checkpoint records the production build and landing browser checks. This branch is separate from the `main` Pages deployment workflow.
 
 - **Solid text at the end of the landing morph.** `OriginkitGlyphCloud.tsx` now fades the final glyphs into solid `.py to .rs Transpiler` lettering, reusing the destination mask’s font, positions and scale. `GlyphMorph.tsx` enables the effect, which reverses on the next click. Production build and 10 targeted Edge landing tests passed. Additional browser checks at 1440 and 390 px confirmed solid letter interiors, stable pixels on hover and a return to the crisp logo. Local only.
