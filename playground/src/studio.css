@@ -167,7 +167,7 @@
   margin-bottom: 10px;
 }
 .fix {
-  background: #242931;
+  margin-top: 14px;
 }
 .fix h3 {
   font-size: 16px;
@@ -202,38 +202,46 @@
   padding: 3px 7px;
 }
 .console {
-  display: grid;
-  grid-template-columns: minmax(180px, 26%) minmax(0, 1fr);
-  gap: 30px;
   flex: 1;
-  align-self: stretch;
   min-width: 0;
-  padding: 20px 0;
 }
-.stdin {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+.program-input {
+  margin-top: 8px;
 }
-.stdin textarea {
-  min-height: 62px;
-  max-height: 160px;
-  resize: vertical;
-  font: 13px var(--mono);
+.program-input-fields {
+  display: grid;
+  gap: 6px;
+  max-width: 360px;
+}
+.program-input-fields[data-grouped="true"] {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  max-width: 640px;
+}
+.program-input .input {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  font: 16px var(--mono);
   border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 8px 10px;
+  border-radius: 8px;
+  padding: 8px 12px;
   background: #1a2028;
   color: #e6ecf7;
 }
-.stdin span {
+.program-input .input::placeholder {
   color: var(--muted);
-  font-size: 11px;
+}
+.program-input .input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.program-input button[hidden] {
+  display: none;
 }
 .streams {
   min-width: 0;
 }
-.streams > div {
+.stream-results {
   margin-top: 12px;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -242,6 +250,18 @@
 .streams pre {
   margin-top: 6px;
   overflow-wrap: anywhere;
+}
+.saved-verification {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.saved-verification summary {
+  color: #c6ceda;
+  cursor: pointer;
+}
+.saved-verification p {
+  margin-top: 4px;
 }
 .streams section:first-child .label,
 dialog a {
@@ -321,28 +341,12 @@ footer span:first-child svg.lucide-circle-alert {
     width: 9px;
     height: 9px;
   }
-  .tabbar {
-    padding: 0 4px;
-    gap: 2px;
-  }
   .tabbar > button,
   .tabbar .error-count {
     font-size: 11px;
     padding-inline: 4px;
   }
-  .tabbar > button svg {
-    display: none;
-  }
-  .console {
-    display: flex;
-    flex-direction: column;
-    padding: 0;
-    gap: 14px;
-  }
-  .stdin {
-    padding-right: var(--fleck-gutter, 0);
-  }
-  .streams > div {
+  .stream-results {
     gap: 10px;
   }
   .streams .label {
@@ -380,8 +384,7 @@ footer span:first-child svg.lucide-circle-alert {
   }
 }
 @media (max-width: 420px) {
-  .toolbar .outline svg,
-  .tabbar .steps span {
+  .toolbar .outline svg {
     display: none;
   }
   .toolbar .outline {
@@ -392,9 +395,6 @@ footer span:first-child svg.lucide-circle-alert {
   }
   .toolbar .reset {
     padding: 2px;
-  }
-  .tabbar .steps {
-    gap: 0;
   }
   .toolbar .picker {
     min-width: 0;
@@ -428,9 +428,6 @@ footer span:first-child svg.lucide-circle-alert {
   }
   .explanation p {
     font-size: 15px;
-  }
-  .explain {
-    grid-template-columns: 57.5% minmax(0, 1fr);
   }
   .editor .inline-issue {
     padding-left: clamp(30px, 6vw, 100px);

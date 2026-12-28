@@ -24,16 +24,19 @@ export function Language({ side }: { side: Side }) {
 export function CopyButton({
   text,
   label = "Copy",
+  ariaLabel,
   disabled = false,
 }: {
   text: string;
   label?: string;
+  ariaLabel?: string;
   disabled?: boolean;
 }) {
   const [status, set] = useState("");
   return (
     <button
       className={"copy" + (status === "Copied" ? " confirmed" : "")}
+      aria-label={ariaLabel}
       aria-live="polite"
       disabled={disabled || !text}
       onClick={async () => {
@@ -117,7 +120,7 @@ export function Divider({
           100 *
             (vertical
               ? (e.clientX - box.left) / box.width
-              : (box.bottom - e.clientY) / box.height),
+              : (box.bottom - e.clientY) / window.innerHeight),
         );
       }}
       onKeyDown={(e) => {

@@ -18,6 +18,7 @@
     "@fontsource-variable/jetbrains-mono": "^5.2.5",
     "@fontsource/ibm-plex-sans": "^5.3.1",
     "@fontsource/ibm-plex-sans-condensed": "^5.3.1",
+    "@heroui/react": "^3.2.9",
     "fflate": "^0.8.4",
     "lucide-react": "^0.514.0",
     "monaco-editor": "0.52.2",

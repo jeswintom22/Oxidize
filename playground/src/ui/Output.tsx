@@ -1,64 +1,134 @@
-import type { RunState } from "../run/useRun";
-import { canRun } from "../run/useRun";
+import { useState, type FormEvent } from "react";
+import { Input } from "@heroui/react/input";
 import { Terminal } from "lucide-react";
-export function Output({
-  state,
-  stdin,
-  setInput,
-  valid,
+import { canRun, type RunState } from "../run/useRun";
+
+function ProgramInput({
+  input,
+  submit,
 }: {
-  state?: RunState;
-  stdin: string;
-  setInput: (s: string) => void;
-  valid: boolean;
+  input: NonNullable<RunState["input"]>;
+  submit: (values: string[]) => boolean;
 }) {
-  if (!canRun) {
-    return (
-      <section className="streams">
-        <strong>Browser execution is unavailable in this preview</strong>
-        <p>Download the generated main.rs, then compile and run it locally.</p>
-        <pre>rustc --edition=2021 main.rs</pre>
-      </section>
+  const [error, setError] = useState(false);
+  function send(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const values = new FormData(event.currentTarget);
+    setError(
+      !submit(
+        input.prompts.map((_, index) => String(values.get(String(index)))),
+      ),
     );
   }
-  const py = state?.python,
-    rs = state?.rust;
+
+  return (
+    <form
+      className="program-input"
+      aria-label="Program input"
+      onSubmit={send}
+    >
+      <span id="program-input-help" hidden>Press Enter to submit.</span>
+      <div className="program-input-fields" data-grouped={input.prompts.length > 1}>
+        {input.prompts.map((prompt, index) => {
+          const label = prompt.trim() || `Input ${input.offset + index + 1}`;
+          return (
+            <Input
+              key={index}
+              name={String(index)}
+              aria-label={label}
+              aria-describedby="program-input-help"
+              placeholder={prompt.trim() ? prompt : label}
+              title={label}
+              autoFocus={index === 0}
+              autoComplete="off"
+              enterKeyHint="send"
+              maxLength={8192}
+              variant="secondary"
+              fullWidth
+            />
+          );
+        })}
+      </div>
+      {error && (
+        <p role="alert" className="failure">
+          Program input must fit within 8 KiB for this run.
+        </p>
+      )}
+      <button type="submit" hidden>Submit input</button>
+    </form>
+  );
+}
+
+export function Output({
+  state,
+  valid,
+  prediction,
+  verified,
+  submitInput,
+}: {
+  state?: RunState;
+  valid: boolean;
+  prediction?: string | null;
+  verified: boolean;
+  submitInput: (values: string[]) => boolean;
+}) {
+  const py = state?.python;
+  const rs = state?.rust;
   const complete =
     py?.exit === 0 && rs?.exit === 0 && !state?.phase && !state?.error;
+  const match = complete && py.stdout === rs.stdout;
+  const predicted = !state && valid && prediction != null;
+  const transcript =
+    state?.input?.transcript ?? state?.transcript ?? py?.transcript;
   return (
-    <section className="console">
-      <div className="stdin">
-        <label htmlFor="stdin">Program input</label>
-        <textarea
-          id="stdin"
-          maxLength={8192}
-          placeholder="One value per line"
-          value={stdin}
-          onChange={(e) => setInput(e.target.value)}
-        />
-        <span>
-          Run sends Python to this site's compiler. Both programs execute in
-          your browser.
-        </span>
-      </div>
-      <div className="streams" aria-live="polite">
-        {state?.phase && <div className="run-progress" role="progressbar" aria-label={state.phase}><i /></div>}
-        <strong>
-          {state?.phase ||
-            (state?.error
-              ? "Run incomplete"
-              : complete
-                ? py.stdout === rs.stdout
-                  ? "Outputs match"
-                  : "Outputs differ"
-                : state
-                  ? "Execution failed"
-                  : valid
-                    ? "Ready to run"
-                    : "Enter valid Python to run")}
-        </strong>
-        {state?.error && <pre className="failure">{state.error}</pre>}
-        <div>
+    <section className="console streams">
+      <strong role="status">
+        {state?.phase ||
+          (state?.error
+            ? "Run incomplete"
+            : complete
+              ? match
+                ? "Outputs match"
+                : "Outputs differ"
+              : state
+                ? "Execution failed"
+                : predicted
+                  ? "Predicted output"
+                  : canRun
+                    ? valid
+                      ? "Ready to run"
+                      : "Enter valid Python to run"
+                    : "Browser execution is unavailable in this preview")}
+      </strong>
+      {state?.phase && !state.input && (
+        <div
+          className="run-progress"
+          role="progressbar"
+          aria-label={state.phase}
+        >
+          <i />
+        </div>
+      )}
+      {predicted && <pre>{prediction || "No output"}</pre>}
+      {!state && verified && (
+        <details className="saved-verification">
+          <summary>Saved verification</summary>
+          <p>Python and Rust produced matching output when this exact example was verified.</p>
+        </details>
+      )}
+      {!canRun && (
+        <p>
+          Download the generated main.rs and compile it locally with{" "}
+          <code>rustc --edition=2021 main.rs</code>.
+        </p>
+      )}
+      {state?.error && <pre className="failure">{state.error}</pre>}
+      {match ? (
+        <section aria-label="Program transcript">
+          <pre>{py.transcript || py.stdout || "No output"}</pre>
+        </section>
+      ) : state && !state.phase ? (
+        <div className="stream-results">
           {[py, rs].map((result, i) => (
             <section key={i}>
               <div className="label">
@@ -66,12 +136,25 @@ export function Output({
                 {i ? "Rust" : "Python"}
                 {result && <span>Exit {result.exit}</span>}
               </div>
-              <pre>{result ? result.stdout || "No output" : "—"}</pre>
+              <pre>
+                {result
+                  ? result.transcript || result.stdout || "No output"
+                  : "—"}
+              </pre>
               {result?.stderr && <pre className="failure">{result.stderr}</pre>}
             </section>
           ))}
         </div>
-      </div>
+      ) : transcript ? (
+        <pre aria-label="Program transcript">{transcript}</pre>
+      ) : null}
+      {state?.input && (
+        <ProgramInput
+          key={state.input.offset}
+          input={state.input}
+          submit={submitInput}
+        />
+      )}
     </section>
   );
 }

@@ -11,7 +11,7 @@ export function Fix({
   const line = source.split("\n")[hint.at.line - 1] || "";
   const index = hint.at.column - 1;
   return (
-    <div className="output fix">
+    <div className="fix">
       <h3>Suggested fix</h3>
       <pre>
         {line.slice(0, index)}

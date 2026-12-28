@@ -1,7 +1,8 @@
-import { BookOpen } from "lucide-react";
+import { useLayoutEffect, useRef } from "react";
 import { type Mode } from "../fleck/Fleck";
-import { ArrowRevealButton, ArrowRevealLink } from "./ArrowRevealButton";
+import { ArrowRevealButton } from "./ArrowRevealButton";
 import { GlyphMorph } from "./GlyphMorph";
+import { Ascii } from "../components/ui/ascii";
 import "@fontsource/ibm-plex-sans/latin-400.css";
 import "@fontsource/ibm-plex-sans/latin-600.css";
 import "@fontsource/ibm-plex-sans/latin-700.css";
@@ -9,33 +10,109 @@ import "@fontsource/ibm-plex-sans-condensed/latin-700.css";
 import "./welcome.css";
 
 const stages = [
-  ["Python source", "Read the Python you write in the editor."],
-  ["Syntax tree", "Parse statements and report syntax errors."],
-  ["Validation", "Check that each construct is supported."],
-  ["Type analysis", "Infer types and track ownership and borrowing."],
-  ["Rust emitter", "Generate readable Rust from the analysis."],
-  ["Linked result", "Connect the source to the generated code and explanations."],
+  ["Read the source", "Read the Python in your editor."],
+  ["Parse the code", "Build a syntax tree and locate errors."],
+  ["Check support", "Flag Python we can’t translate yet."],
+  ["Infer types and borrows", "Find each value’s type and owner."],
+  ["Generate Rust", "Write Rust from the analysis."],
+  ["Link the lines", "Match Python lines to their Rust equivalents."],
 ];
-const numerals = ["i", "ii", "iii", "iv", "v", "vi"];
 
-export function Welcome({ start, motion }: { start: () => void; motion: Mode }) {
-  return <main className="welcome">
-    <section className="welcome-hero">
-      <h1 className="welcome-sr">OXIDISE, .py to .rs transpiler</h1>
-      <GlyphMorph animated={motion !== "static"} />
-      <div className="welcome-actions">
-        <ArrowRevealButton className="welcome-start" onClick={start}>Start coding</ArrowRevealButton>
-        <ArrowRevealLink className="welcome-learn" href="#/learn" icon={<BookOpen />}>Learn Rust</ArrowRevealLink>
-      </div>
-      <details className="translation-guide">
-        <summary>How translation works</summary>
-        <ol className="translation-stages">
-          {stages.map(([name, detail], index) => <li key={name}>
-            <span className="stage-numeral" aria-hidden="true">{numerals[index]}.</span>
-            <div><strong>{name}</strong><p>{detail}</p></div>
-          </li>)}
-        </ol>
-      </details>
-    </section>
-  </main>;
+const asciiColors = ["#3776ab", "#ffd43b", "#ce412b", "#f74c00"];
+
+export function Welcome({
+  start,
+  motion,
+}: {
+  start: () => void;
+  motion: Mode;
+}) {
+  const landing = useRef<HTMLElement>(null);
+  const guide = useRef<HTMLDetailsElement>(null);
+  const guideBody = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const root = landing.current!;
+    const details = guide.current!;
+    const body = guideBody.current!;
+    const measure = () => {
+      if (details.open)
+        root.style.setProperty(
+          "--guide-size",
+          `${Math.ceil(body.getBoundingClientRect().height)}px`,
+        );
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(body);
+    details.addEventListener("toggle", measure);
+    return () => {
+      observer.disconnect();
+      details.removeEventListener("toggle", measure);
+    };
+  }, []);
+
+  return (
+    <main className="welcome" ref={landing}>
+      <Ascii
+        className="welcome-ascii"
+        color="#0d1117"
+        colors={asciiColors}
+        contrast={1.4}
+        fade="radial"
+        intensity={1}
+        size={15}
+        variant="rings"
+        staticFrame={motion === "static"}
+      />
+      <section className="welcome-hero">
+        <h1 className="welcome-sr">OXIDISE, .py to .rs transpiler</h1>
+        <GlyphMorph animated={motion !== "static"} />
+        <ArrowRevealButton className="welcome-start" onClick={start}>
+          Start coding
+        </ArrowRevealButton>
+        <details className="translation-guide" ref={guide}>
+          <summary>
+            How translation works
+            <span className="guide-disclosure" aria-hidden="true" />
+          </summary>
+          <div className="guide-body" ref={guideBody}>
+            <ol className="translation-stages">
+              {stages.map(([name, detail]) => (
+                <li key={name}>
+                  <strong>{name}</strong>
+                  <p>{detail}</p>
+                </li>
+              ))}
+            </ol>
+            <section
+              className="guide-example"
+              aria-labelledby="guide-example-title"
+            >
+              <h2 id="guide-example-title">Borrowing a list</h2>
+              <div className="guide-code-pair">
+                <div className="guide-code guide-python">
+                  <span>Python</span>
+                  <pre>
+                    <code>result = total(scores)</code>
+                  </pre>
+                </div>
+                <div className="guide-code guide-rust">
+                  <span>Rust</span>
+                  <pre>
+                    <code>
+                      let result = total(<mark>&amp;scores</mark>);
+                    </code>
+                  </pre>
+                </div>
+              </div>
+              <p>
+                <code>total</code> reads a shared slice. The caller keeps the
+                vector and can still print it.
+              </p>
+            </section>
+          </div>
+        </details>
+      </section>
+    </main>
+  );
 }

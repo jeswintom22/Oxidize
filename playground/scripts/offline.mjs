@@ -94,6 +94,31 @@ for(const [source,stdin,output] of [
 }
 console.log('5 WASI execution pairs and compile digest checks OK')
 
+const interactiveSource = [
+  'first = input("First: ")',
+  'last = input("Last: ")',
+  'print("Hello", first, last)',
+  'city = input("City: ")',
+  'print(city)',
+].join('\n')
+async function interactiveGuest(stdin, supplied) {
+  let result
+  self.postMessage = data => { result = data }
+  await self.onmessage({data: {program: python, source: interactiveSource, stdin, supplied}})
+  assert.equal(result.exit, 0, result.stderr || result.stdout)
+  return result
+}
+const firstRequest = await interactiveGuest('', 0)
+assert.deepEqual(firstRequest.prompts, ['First: ', 'Last: '])
+const nextRequest = await interactiveGuest('Ada\nLovelace\n', 2)
+assert.deepEqual(nextRequest.prompts, ['City: '])
+assert.equal(nextRequest.transcript, 'First: Ada\nLast: Lovelace\nHello Ada Lovelace\n')
+const finished = await interactiveGuest('Ada\nLovelace\nLondon\n', 3)
+assert.equal(finished.prompts, undefined)
+assert.equal(finished.stdout, 'First: Last: Hello Ada Lovelace\nCity: London\n')
+assert.equal(finished.transcript, 'First: Ada\nLast: Lovelace\nHello Ada Lovelace\nCity: London\nLondon\n')
+console.log('Interactive WASI input groups, intervening output and terminal echoes OK')
+
 // Every guided topic has fixture evidence. The example library can include additional fixtures.
 const {topics}=await load('src/ui/topics.ts')
 assert.equal(new Set(topics.map(t=>t.id)).size,topics.length)

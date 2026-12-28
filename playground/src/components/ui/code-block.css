@@ -1,0 +1,119 @@
+.pane.editor-code-block {
+  margin: 6px 4px 3px;
+  border: 1px solid var(--code-border);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px #0006, 0 16px 40px -20px #0009;
+}
+
+.editor-code-block.pane.python {
+  --paper: #121a26;
+  --code-border: #303a49;
+}
+
+.editor-code-block.pane.rust {
+  --paper: #1e1715;
+  --code-border: #40332e;
+}
+
+.editor-code-block.pane .file {
+  flex: none;
+  height: 41px;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 6px 0 10px;
+  border-bottom: 1px solid var(--code-border);
+  background: linear-gradient(#ffffff0d, #ffffff05);
+}
+
+.editor-code-block.pane .file > .code-block-tab {
+  height: auto;
+  min-width: 0;
+  margin-bottom: -1px;
+  padding: 6px 14px;
+  border: 1px solid var(--code-border);
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+  font: 400 12.5px/18px var(--mono);
+  color: #e2e6ed;
+}
+
+.editor-code-block.pane .file > .code-block-tab::after { content: none; }
+.editor-code-block .file .exports { margin-bottom: 4px; }
+.editor-code-block .file > .copy { margin-bottom: 4px; }
+
+.editor-code-block .file .copy,
+.editors .file-tabs .copy {
+  flex: none;
+  justify-content: center;
+  width: 76px;
+  height: 28px;
+  margin-inline-end: 0;
+  padding: 0 8px;
+  border-radius: 6px;
+  transition: background-color 200ms, color 200ms;
+}
+
+.editor-code-block .file .copy:hover:not(:disabled),
+.editors .file-tabs .copy:hover:not(:disabled) { background: #ffffff0f; }
+
+.editor-code-block .file .copy.confirmed,
+.editors .file-tabs .copy.confirmed { background: #10b9811a; color: #6ee7b7; }
+
+.editor-code-block .code-block-status {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 8px;
+  padding: 6px 16px;
+  border-top: 1px solid var(--code-border);
+  background: #ffffff0a;
+  color: #aab0bb;
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.code-block-status .code-block-language {
+  font-family: var(--mono);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.code-block-status .code-block-separator { opacity: 0.65; }
+.code-block-status .code-block-lines { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.editor-code-block.pane .monaco-editor .margin {
+  background-image: linear-gradient(var(--code-border), var(--code-border));
+  background-position: right 16px top;
+  background-repeat: no-repeat;
+  background-size: 1px 100%;
+}
+
+.editor-code-block .surface .placeholder {
+  top: 14px;
+  left: calc(4ch + 19px);
+}
+
+.editor-code-block.pane .monaco-editor .line-numbers { color: #848993; }
+
+.editor-code-block.pane .monaco-editor .linked-line {
+  border: 0;
+  background: linear-gradient(to right,
+    color-mix(in srgb, var(--ink) 16%, transparent),
+    color-mix(in srgb, var(--ink) 5%, transparent),
+    transparent);
+}
+
+.editor-code-block.pane .monaco-editor .linked-number {
+  background: color-mix(in srgb, var(--ink) 14%, var(--paper));
+  box-shadow: inset 2px 0 var(--ink);
+}
+
+.editor-code-block.pane .monaco-editor .linked-gutter { border: 0; }
+
+@media (max-width: 760px) {
+  .pane.editor-code-block {
+    margin: 0 3px 3px;
+    border-radius: 0 0 10px 10px;
+  }
+}

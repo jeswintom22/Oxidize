@@ -5,10 +5,10 @@ import {
   Share2,
   Play,
   ChevronDown,
+  ChevronUp,
   BookOpen,
   Lightbulb,
   MemoryStick,
-  FlaskConical,
   Terminal,
   ArrowRight,
   Check,
@@ -26,12 +26,12 @@ import {
 import "@fontsource-variable/inter";
 import "@fontsource-variable/jetbrains-mono";
 import { CodePane, type EditorActions } from "./editor/CodePane";
+import { CodeBlock } from "./components/ui/code-block";
 import { useTranslation } from "./engine/useTranslation";
 import type { Position, Side } from "./engine/types";
 import { Fleck, type Mode } from "./fleck/Fleck";
 import { CopyButton, Steps, Language, Divider } from "./ui/controls";
 import { Memory } from "./ui/Memory";
-import { Tests, evidence } from "./ui/Tests";
 import { Dialog, type Page } from "./ui/Dialog";
 import examples from "./verified.json";
 import { canRun, useRun } from "./run/useRun";
@@ -50,7 +50,6 @@ const panels = {
   Explain: Lightbulb,
   Memory: MemoryStick,
   Output: Terminal,
-  Tests: FlaskConical,
 };
 type Panel = keyof typeof panels;
 const initial = { side: "python" as Side, line: 1, column: 1 };
@@ -88,7 +87,6 @@ function App() {
   }, [learning, example, lessonText]);
   const source = learning ? lessonText : draft;
   const edit = learning ? setLessonText : setDraft;
-  const [stdin, setInput] = useState("");
   const [lens, setLens] = useState(
     () => localStorage.getItem("lens") !== "off",
   );
@@ -102,6 +100,8 @@ function App() {
     localStorage.setItem("lens", lens ? "on" : "off");
   }, [lens]);
   const [panel, setPanel] = useState<Panel>("Explain");
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const drawerToggle = useRef<HTMLButtonElement>(null);
   const [page, show] = useState<Page | null>(null);
   const [side, setSide] = useState<Side>("python");
   const [linked, link] = useState(true);
@@ -112,9 +112,9 @@ function App() {
   const [memStep, step] = useState(0);
   const [memIndex, setMem] = useState(-1);
   const [split, setSplit] = useState(50);
-  const [drawer, setDrawer] = useState(35);
+  const [drawer, setDrawer] = useState(25);
   const [size, setSize] = useState(
-    +(localStorage.getItem("size") || (innerWidth < 760 ? 13 : 16)),
+    +(localStorage.getItem("size") || 13),
   );
   const [mode, setMode] = useState<Mode>(
     (localStorage.getItem("motion") as Mode) || "animated",
@@ -134,7 +134,7 @@ function App() {
   const failed = !!(diagnostic || error);
   const empty = !source.trim();
   const valid = !!data && !failed && !empty;
-  const run = useRun(source, rust, stdin);
+  const run = useRun(source, rust);
   const running = !!run.state?.phase;
   useEffect(() => {
     setShowBusyRun(false);
@@ -145,15 +145,20 @@ function App() {
   const issue = diagnostic || error;
   function revealError() {
     setPanel("Explain");
+    setDrawerOpen(true);
     setSide("python");
     if (diagnostic) editor.current?.goTo(diagnostic.span.start);
   }
   function applyFix() {
     setSide("python");
     setPanel("Explain");
+    setDrawerOpen(true);
     editor.current?.fix();
   }
-  const record = valid ? evidence(source, rust) : undefined;
+  const verified = valid && examples.some((example) =>
+    example.source === source && example.rust === rust &&
+    example.pythonOutput === example.rustOutput
+  );
   const maps = data?.mappings || [];
   const events = data?.memory || [];
   const event = events[memIndex];
@@ -206,12 +211,13 @@ function App() {
   function switchFile(isLesson: boolean, line = 1) {
     learn(isLesson);
     reset((n) => n + 1);
-    setInput("");
+    run.stop();
     setPoint({ ...initial, line });
     setSide("python");
     setMem(0);
     step(0);
     setPanel("Explain");
+    setDrawerOpen(false);
   }
   function load(id: string, restore = false) {
     const value = examples.find((e) => e.id === id)!;
@@ -271,6 +277,8 @@ function App() {
     switchFile(false);
   }
   function open(p: Panel) {
+    setDrawerOpen(true);
+    if (panel === p && drawerOpen) return;
     if (p === "Memory") {
       const hit = memoryAt(point.side, point.line);
       setMem(hit?.event ?? -1);
@@ -282,7 +290,7 @@ function App() {
 
   function execute() {
     if (!canRun) {
-      setPanel("Output");
+      open("Output");
       return;
     }
     if (running) {
@@ -293,7 +301,7 @@ function App() {
       revealError();
       return;
     }
-    setPanel("Output");
+    open("Output");
     void run.start();
   }
   const incoming = readShare(route);
@@ -322,23 +330,17 @@ function App() {
               : welcome
                 ? "greeting"
                 : panel === "Output" && run.state
-                  ? run.state.error ||
-                    run.state.rust?.exit ||
-                    run.state.python?.exit
+                  ? run.state.error || run.state.rust?.exit || run.state.python?.exit
                     ? "compilation-error"
                     : run.state.rust && run.state.python
                       ? run.state.rust.stdout === run.state.python.stdout
                         ? "success"
                         : "bug-hunting"
                       : "idle"
-                  : panel === "Tests"
-                    ? record
-                      ? "success"
-                      : "idle"
-                    : current?.event || "idle";
+                  : current?.event || "idle";
   const vars = {
     "--split": split + "%",
-    "--drawer": drawer + "%",
+    "--drawer": drawer + "dvh",
   } as CSSProperties;
   return (
     <div
@@ -359,8 +361,7 @@ function App() {
     >
       {!landing && <header className={compactHeader ? "compact" : ""}>
         <a className="brand" href="#/">
-          <Fleck logo motion={mode} />
-          Oxidise
+          <img src={`${import.meta.env.BASE_URL}oxidise-lockup.png`} width={1094} height={291} alt="Oxidise" />
         </a>
         <nav>
           <button
@@ -425,7 +426,7 @@ function App() {
         </div>
       </header>}
       {landing && <Welcome start={openWorkspace} motion={mode} />}
-      {(route === "#/learn" || route === "#/library") && <LearnIndex key={route} initialLibrary={route === "#/library"} back={back} motion={mode} onCompact={setCompactHeader} />}
+      {(route === "#/learn" || route === "#/library") && <LearnIndex key={route} initialLibrary={route === "#/library"} motion={mode} onCompact={setCompactHeader} />}
       {reading && route.startsWith("#/learn/") && (
         <Learn
           id={route.slice(8)}
@@ -541,6 +542,7 @@ function App() {
                   {s === "python" ? "Python" : "Rust"}
                 </button>
               ))}
+              {side === "python" && <CopyButton text={source} ariaLabel="Copy Python" />}
               {side === "rust" && (
                 <>
                   {failed && rust && <em>Last valid Rust</em>}
@@ -549,40 +551,40 @@ function App() {
               )}
             </div>
             {(["python", "rust"] as Side[]).map((s) => (
-              <div className={"pane " + s} key={s}>
-                <div className="file">
-                  <span>
-                    <Language side={s} />
-                    {s === "python" ? "main.py" : "main.rs"}
-                  </span>
-                  {s === "rust" && (
-                    <div className="exports">
-                      {!valid && rust && (
-                        <em>
-                          <History />
-                          Last valid Rust
-                        </em>
-                      )}
-                      <button
-                        title="Download Cargo project"
-                        aria-label="Download Cargo project"
-                        disabled={!valid}
-                        onClick={() => download(rust, true)}
-                      >
-                        <Package />
-                      </button>
-                      <button
-                        title="Save main.rs"
-                        aria-label="Download Rust"
-                        disabled={!valid}
-                        onClick={() => download(rust)}
-                      >
-                        <Download />
-                      </button>
-                      <CopyButton text={rust} disabled={!valid} />
-                    </div>
-                  )}
-                </div>
+              <CodeBlock
+                key={s}
+                side={s}
+                source={s === "python" ? source : rust}
+                actions={s === "python" ? (
+                  <CopyButton text={source} ariaLabel="Copy Python" />
+                ) : (
+                  <div className="exports">
+                    {!valid && rust && (
+                      <em>
+                        <History />
+                        Last valid Rust
+                      </em>
+                    )}
+                    <button
+                      title="Download Cargo project"
+                      aria-label="Download Cargo project"
+                      disabled={!valid}
+                      onClick={() => download(rust, true)}
+                    >
+                      <Package />
+                    </button>
+                    <button
+                      title="Save main.rs"
+                      aria-label="Download Rust"
+                      disabled={!valid}
+                      onClick={() => download(rust)}
+                    >
+                      <Download />
+                    </button>
+                    <CopyButton text={rust} disabled={!valid} />
+                  </div>
+                )}
+              >
                 <div className="surface">
                   <CodePane
                     side={s}
@@ -609,18 +611,31 @@ function App() {
                     </span>
                   )}
                 </div>
-              </div>
+              </CodeBlock>
             ))}
             <Divider vertical value={split} set={setSplit} min={23} max={77} />
           </section>
-          <Divider
-            vertical={false}
-            value={drawer}
-            set={setDrawer}
-            min={23}
-            max={70}
-          />
-          <section className="drawer">
+          {drawerOpen && (
+            <Divider
+              vertical={false}
+              value={drawer}
+              set={setDrawer}
+              min={14}
+              max={70}
+            />
+          )}
+          <section
+            className="drawer"
+            data-open={drawerOpen}
+            aria-label="Playground drawer"
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && drawerOpen) {
+                e.stopPropagation();
+                setDrawerOpen(false);
+                drawerToggle.current?.focus();
+              }
+            }}
+          >
             <div className="tabbar">
               {(Object.keys(panels) as Panel[])
                 .map((p) => {
@@ -628,11 +643,13 @@ function App() {
                   return (
                     <button
                       key={p}
-                      className={p === panel ? "active" : ""}
+                      className={drawerOpen && p === panel ? "active" : ""}
+                      aria-expanded={drawerOpen && p === panel}
+                      aria-controls="drawer-content"
                       onClick={() => open(p)}
                     >
                       <Icon />
-                      {p === "Tests" ? "Test cases" : p}
+                      {p}
                     </button>
                   );
                 })}
@@ -641,149 +658,136 @@ function App() {
                   <CircleX />1 error
                 </button>
               )}
-              {panel === "Explain" && maps.length > 0 && (
-                <Steps
-                  index={index ?? -1}
-                  total={maps.length}
-                  onChange={position}
-                />
-              )}
-              {panel === "Memory" && event && (
-                <Steps index={memStep} total={3} onChange={memoryStep} />
-              )}
+              <button
+                className="drawer-toggle"
+                ref={drawerToggle}
+                aria-label={drawerOpen ? "Close bottom drawer" : "Open bottom drawer"}
+                aria-expanded={drawerOpen}
+                aria-controls="drawer-content"
+                onClick={() => drawerOpen ? setDrawerOpen(false) : open(panel)}
+              >
+                {drawerOpen ? <ChevronDown /> : <ChevronUp />}
+              </button>
             </div>
-            <div className="content">
+            <div className="content" id="drawer-content" inert={!drawerOpen}>
               {panel === "Explain" ? (
-                <div className="explain">
-                  <div className="lesson-body">
-                    <Fleck motion={mode} clip={clip} />
-                    <div className="explanation" aria-live="polite">
-                      {diagnostic ? (
-                        <div className="location-error">
-                          Python · Line {diagnostic.span.start.line}, column{" "}
-                          {diagnostic.span.start.column} · {diagnostic.code}
-                        </div>
-                      ) : (
-                        current && (
-                          <div className="locations">
-                            <span>Python {current.python.start.line}</span>
-                            <ArrowRight />
-                            <span>Rust {current.rust.start.line}</span>
-                          </div>
-                        )
-                      )}
-                      <h3>
-                        {diagnostic?.hint?.title ||
-                          (failed
-                            ? diagnostic?.kind === "unsupported"
-                              ? "Unsupported Python"
-                              : "Check your Python"
-                            : empty
-                              ? "Start with Python"
-                              : current?.title || "Select a line")}
-                      </h3>
-                      <p role={failed ? "alert" : undefined}>
-                        {diagnostic?.message ||
-                          error ||
-                          (empty
-                            ? "Type or open a Python file. Select a line to see how it translates to Rust."
-                            : current?.explanation ||
-                              "Choose a statement in either editor to see its Rust equivalent.")}
-                      </p>
-                      {diagnostic &&
-                        !diagnostic.hint &&
-                        ["OX300", "OX201", "OX200"].includes(
-                          diagnostic.code,
-                        ) && (
-                          <a
-                            className="diagnostic-help"
-                            href={
-                              "#/learn/" +
-                              (diagnostic.kind === "ownership"
-                                ? "aliases"
-                                : diagnostic.code === "OX201"
-                                  ? "shadow"
-                                  : "numbers")
-                            }
-                          >
-                            Review a related lesson <ArrowRight />
-                          </a>
-                        )}
-                    </div>
-                  </div>
-                  {diagnostic?.hint ? (
-                    <Fix
-                      source={source}
-                      hint={diagnostic.hint}
-                      apply={applyFix}
-                    />
-                  ) : (
-                    <div className="output">
-                      <div className="label">
-                        <Terminal />
-                        Output
-                        <span>
-                          {empty
-                            ? ""
-                            : valid
-                              ? "Prediction · not run"
-                              : "Unavailable"}
-                        </span>
+                <div className="lesson-body">
+                  <Fleck motion={mode} clip={clip} />
+                  <div className="explanation" aria-live="polite">
+                    {diagnostic ? (
+                      <div className="location-error">
+                        Python · Line {diagnostic.span.start.line}, column{" "}
+                        {diagnostic.span.start.column} · {diagnostic.code}
                       </div>
-                      <pre>
-                        {empty
-                          ? canRun ? "Run to see both programs’ output." : "Enter Python to see a prediction when available."
-                          : valid
-                            ? (data?.prediction ??
-                                (canRun ? "Run to compute the result." : "No prediction available.")) ||
-                              "No output"
-                            : "—"}
-                      </pre>
-                    </div>
-                  )}
+                    ) : (
+                      maps.length > 0 && (
+                        <div className="lesson-meta">
+                          {current && (
+                            <div className="locations">
+                              <span>Python {current.python.start.line}</span>
+                              <ArrowRight />
+                              <span>Rust {current.rust.start.line}</span>
+                            </div>
+                          )}
+                          <Steps
+                            index={index ?? -1}
+                            total={maps.length}
+                            onChange={position}
+                          />
+                        </div>
+                      )
+                    )}
+                    <h3>
+                      {diagnostic?.hint?.title ||
+                        (failed
+                          ? diagnostic?.kind === "unsupported"
+                            ? "Unsupported Python"
+                            : "Check your Python"
+                          : empty
+                            ? "Start with Python"
+                            : current?.title || "Select a line")}
+                    </h3>
+                    <p role={failed ? "alert" : undefined}>
+                      {diagnostic?.message ||
+                        error ||
+                        (empty
+                          ? "Type or open a Python file. Select a line to see how it translates to Rust."
+                          : current?.explanation ||
+                            "Choose a statement in either editor to see its Rust equivalent.")}
+                    </p>
+                    {diagnostic &&
+                      !diagnostic.hint &&
+                      ["OX300", "OX201", "OX200"].includes(
+                        diagnostic.code,
+                      ) && (
+                        <a
+                          className="diagnostic-help"
+                          href={
+                            "#/learn/" +
+                            (diagnostic.kind === "ownership"
+                              ? "aliases"
+                              : diagnostic.code === "OX201"
+                                ? "shadow"
+                                : "numbers")
+                          }
+                        >
+                          Review a related lesson <ArrowRight />
+                        </a>
+                      )}
+                    {diagnostic?.hint && (
+                      <Fix
+                        source={source}
+                        hint={diagnostic.hint}
+                        apply={applyFix}
+                      />
+                    )}
+                  </div>
+                </div>
+              ) : panel === "Output" ? (
+                <div className="detail">
+                  <Fleck motion={mode} clip={clip} />
+                  <Output
+                    state={run.state}
+                    valid={valid}
+                    prediction={data?.prediction}
+                    verified={verified}
+                    submitInput={run.submitInput}
+                  />
                 </div>
               ) : (
                 <div className="detail">
                   <Fleck
                     motion={mode}
-                    clip={clip}
-                    rest={panel === "Memory" ? "inspecting-memory" : "idle"}
+                    clip={event ? clip : "idle"}
+                    rest={event ? "inspecting-memory" : "idle"}
                   />
-                  {panel === "Output" ? (
-                    <Output
-                      state={run.state}
-                      stdin={stdin}
-                      setInput={setInput}
-                      valid={valid}
+                  <div className="walk">
+                    <Memory
+                      event={event}
+                      step={memStep}
+                      controls={
+                        <div className="lesson-meta">
+                          {events.length > 1 && (
+                            <select
+                              aria-label="Memory event"
+                              value={memIndex}
+                              onChange={(e) => {
+                                setMem(+e.target.value);
+                                step(0);
+                              }}
+                            >
+                              {events.map((m, i) => (
+                                <option key={i} value={i}>
+                                  {m.owner} → {m.result}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                          <Steps index={memStep} total={3} onChange={memoryStep} />
+                        </div>
+                      }
                     />
-                  ) : panel === "Memory" ? (
-                    <div className="walk">
-                      {events.length > 1 && (
-                        <select
-                          aria-label="Memory event"
-                          value={memIndex}
-                          onChange={(e) => {
-                            setMem(+e.target.value);
-                            step(0);
-                          }}
-                        >
-                          {events.map((m, i) => (
-                            <option key={i} value={i}>
-                              {m.owner} → {m.result}
-                            </option>
-                          ))}
-                        </select>
-                      )}
-                    <Memory event={event} step={memStep} />
-                    </div>
-                  ) : (
-                    <Tests
-                      source={source}
-                      record={record}
-                      failed={failed}
-                      pending={pending}
-                    />
-                  )}
+                  </div>
                 </div>
               )}
             </div>

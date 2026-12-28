@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { useDrag } from "./useDrag";
-import { useScale } from "./useScale";
 import { type Clip, frameAt, resolveClip } from "./timing";
 import { useAmbient } from "./useAmbient";
 export { frameAt } from "./timing";
@@ -31,7 +30,6 @@ export function Fleck({
   const { reaction } = drag;
   const ambient = useAmbient(!logo && !preview && motion === "animated", clip);
   const active = resolveClip(clip, reaction, ambient);
-  const { slot, style } = useScale(!logo && !preview && motion !== "hidden");
   const [missing, setMissing] = useState(false);
   useEffect(() => {
     const node = canvas.current;
@@ -112,8 +110,6 @@ export function Fleck({
     <div
       className="fleck-slot"
       data-dragging={reaction === "dragging"}
-      style={style}
-      ref={slot}
     >
       <button
           className="fleck"

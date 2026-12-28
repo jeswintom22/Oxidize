@@ -13,6 +13,7 @@ import {
 import { type Mode } from "../fleck/Fleck";
 import { monaco } from "../editor/setup";
 import { CopyButton, Language } from "./controls";
+import { readCompletedTopics, saveTopicCompletion } from "./topicProgress";
 import { topics } from "./topics";
 import "./learn.css";
 
@@ -65,18 +66,7 @@ export function Learn({
 }) {
   const [query, search] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [done, mark] = useState<string[]>(() => {
-    try {
-      const saved = JSON.parse(
-        localStorage.getItem("oxidise.completed") || "[]",
-      );
-      return Array.isArray(saved)
-        ? topics.filter((t) => saved.includes(t.id)).map((t) => t.id)
-        : [];
-    } catch {
-      return [];
-    }
-  });
+  const [done, mark] = useState(() => readCompletedTopics());
   const found = topics.find((x) => x.id === id);
   const selected = found ?? topics[0];
   const index = topics.indexOf(selected);
@@ -87,18 +77,61 @@ export function Learn({
       .includes(query.toLowerCase().trim()),
   );
   const article = useRef<HTMLElement>(null);
+  const manualChoice = useRef<HTMLElement | null>(null);
   useEffect(() => {
     article.current?.scrollTo(0, 0);
     article.current?.focus({ preventScroll: true });
   }, [id]);
   const completed = done.includes(selected.id);
   function toggle() {
-    const next = completed
-      ? done.filter((x) => x !== selected.id)
-      : [...done, selected.id];
-    mark(next);
-    localStorage.setItem("oxidise.completed", JSON.stringify(next));
+    manualChoice.current = article.current;
+    mark(saveTopicCompletion(selected.id, !completed, done));
   }
+  useEffect(() => {
+    const lesson = article.current;
+    if (!lesson || !found || completed || manualChoice.current === lesson) return;
+
+    let viewed: [number, number][] = [];
+    let finishTimer: ReturnType<typeof setTimeout> | undefined;
+    const atEnd = () => lesson.scrollHeight - lesson.scrollTop - lesson.clientHeight <= 20;
+    const checkReading = () => {
+      clearTimeout(finishTimer);
+      if (document.visibilityState !== "visible") return;
+
+      // Merge the portions of the lesson that have actually been in view.
+      // Jumping to the footer leaves a gap until the skipped portion is visited.
+      let start = Math.max(0, lesson.scrollTop);
+      let end = start + lesson.clientHeight;
+      viewed = viewed.filter(range => {
+        if (range[1] + 12 < start || end + 12 < range[0]) return true;
+        start = Math.min(start, range[0]);
+        end = Math.max(end, range[1]);
+        return false;
+      });
+      viewed.push([start, end]);
+
+      if (!atEnd() || !viewed.some(([from, to]) => from <= 12 && to >= lesson.scrollHeight - 20)) return;
+      const shortLesson = lesson.scrollHeight - lesson.clientHeight <= 20;
+      finishTimer = setTimeout(() => {
+        if (document.visibilityState === "visible" && atEnd() && manualChoice.current !== lesson) {
+          mark(saveTopicCompletion(selected.id, true, done));
+        }
+      }, shortLesson ? 6000 : 1000);
+    };
+
+    lesson.addEventListener("scroll", checkReading, { passive: true });
+    document.addEventListener("visibilitychange", checkReading);
+    const size = new ResizeObserver(checkReading);
+    size.observe(lesson);
+    if (lesson.firstElementChild) size.observe(lesson.firstElementChild);
+    checkReading();
+    return () => {
+      clearTimeout(finishTimer);
+      lesson.removeEventListener("scroll", checkReading);
+      document.removeEventListener("visibilitychange", checkReading);
+      size.disconnect();
+    };
+  }, [completed, done, found, selected.id]);
   const pair = selected.example;
   const sections = [
     ["overview", "Overview"],

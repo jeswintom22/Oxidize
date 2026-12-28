@@ -5,11 +5,14 @@ const button = (p: Page, name: string) =>
 const open = async (p: Page) => {
   p.on("pageerror", (err) => console.error(err.message));
   await openCase(p, "borrowing");
-  await expect(p.locator(".output pre")).toHaveText("50\n[12, 18, 20]", {
-    timeout: 12000,
-  });
+  await expectPrediction(p, "50\n[12, 18, 20]");
   await p.evaluate(() => document.fonts.ready);
 };
+async function expectPrediction(p: Page, text: string) {
+  await button(p, "Output").click();
+  await expect(p.locator(".console > pre")).toHaveText(text, { timeout: 12000 });
+  await button(p, "Explain").click();
+}
 async function openCase(p: Page, id: string) {
   await p.goto("/#/learn/" + id);
   await button(p, "Open in editor").click();
@@ -20,13 +23,46 @@ async function replace(p: Page, source: string) {
   await p.evaluate((text) => navigator.clipboard.writeText(text), source);
   await p.keyboard.press("Control+v");
 }
+test("the bottom drawer opens over the editors and closes without resizing them", async ({ page: p }) => {
+  await p.goto("/#/editor/example/borrowing");
+  const editors = p.locator(".editors");
+  const drawer = p.getByRole("region", { name: "Playground drawer" });
+  const explain = button(p, "Explain");
+  await expect(explain).toHaveAttribute("aria-expanded", "false");
+  const initial = (await editors.boundingBox())!;
+  await explain.click();
+  await expect(explain).toHaveAttribute("aria-expanded", "true");
+  await expect.poll(async () => (await drawer.boundingBox())!.height).toBe(225);
+  const opened = (await drawer.boundingBox())!;
+  expect(opened.y).toBeLessThan(initial.y + initial.height);
+  expect(await editors.boundingBox()).toEqual(initial);
+  await p.keyboard.press("Escape");
+  await expect(button(p, "Open bottom drawer")).toBeFocused();
+  await expect(explain).toHaveAttribute("aria-expanded", "false");
+  expect(await editors.boundingBox()).toEqual(initial);
+});
 test("linked editors, fixture, live edits, recovery and resize", async ({
   page: p,
 }) => {
   await open(p);
   await p.screenshot({ path: "test-results/desktop.png" });
+  await expect(p.locator(".python .code-block-tab")).toHaveText("main.py");
+  await expect(p.locator(".rust .code-block-tab")).toHaveText("main.rs");
+  await expect(p.locator('.python [data-slot="code-block-footer"]')).toContainText(
+    `${samples[0].source.split("\n").length} lines`,
+  );
   await expect(p.locator(".python .linked-number")).toHaveText("5");
   await expect(p.locator(".rust .linked-number")).toHaveText("7");
+  const copyPython = button(p, "Copy Python");
+  await copyPython.click();
+  await expect(copyPython).toHaveText("Copied");
+  await expect
+    .poll(() =>
+      p.evaluate(async () =>
+        (await navigator.clipboard.readText()).replaceAll("\r\n", "\n"),
+      ),
+    )
+    .toBe(samples[0].source);
   await button(p, "Copy").click();
   await expect
     .poll(() =>
@@ -35,8 +71,9 @@ test("linked editors, fixture, live edits, recovery and resize", async ({
       ),
     )
     .toBe(samples[0].rust);
-  await button(p, "Test cases").click();
-  await expect(p.getByText("Outputs match")).toBeVisible();
+  await button(p, "Output").click();
+  await p.getByText("Saved verification").click();
+  await expect(p.getByText(/Python and Rust produced matching output/)).toBeVisible();
   await button(p, "Explain").click();
   await button(p, "Previous step").click();
   await expect(p.locator(".rust .linked-number")).toHaveText("6");
@@ -49,11 +86,10 @@ test("linked editors, fixture, live edits, recovery and resize", async ({
   await expect(p.locator(".rust .linked-number")).toHaveCount(0);
   await p.getByRole("switch", { name: "Link lines" }).click();
   await replace(p, samples[0].source.replace("20", "25"));
-  await expect(p.locator(".output pre")).toHaveText("55\n[12, 18, 25]");
+  await expectPrediction(p, "55\n[12, 18, 25]");
   await expect(p.locator(".rust .view-lines")).toContainText("25");
-  await button(p, "Test cases").click();
-  await expect(p.getByText("Translation only")).toBeVisible();
-  await expect(p.getByText("Not run", { exact: true })).toHaveCount(3);
+  await button(p, "Output").click();
+  await expect(p.getByText("Saved verification")).toHaveCount(0);
   await button(p, "Explain").click();
   await replace(
     p,
@@ -63,6 +99,9 @@ test("linked editors, fixture, live edits, recovery and resize", async ({
         .replaceAll("total", "tally"),
   );
   await expect(p.locator(".rust .view-lines")).toContainText("tally");
+  await expect(p.locator('.python [data-slot="code-block-footer"]')).toContainText(
+    `${samples[0].source.split("\n").length + 2} lines`,
+  );
   await p
     .locator(".python .view-line")
     .nth(6)
@@ -76,31 +115,31 @@ test("linked editors, fixture, live edits, recovery and resize", async ({
   await replace(p, "def generate(x: int) -> int:\n    yield x");
   await expect(p.locator(".explanation [role=alert]")).toContainText("yield");
   await replace(p, samples[0].source);
-  await expect(p.locator(".output pre")).toHaveText("50\n[12, 18, 20]");
+  await expectPrediction(p, "50\n[12, 18, 20]");
   await expect(p.locator(".explanation [role=alert]")).toHaveCount(0);
   await replace(
     p,
     'name = "Ashwin nair"\nage = 22\nheight = 178.5\nprint(height)',
   );
-  await expect(p.locator(".output pre")).toHaveText("178.5");
+  await expectPrediction(p, "178.5");
   await expect(p.locator(".rust .view-lines")).toContainText("178.5");
   await replace(
     p,
     'details=["Ashwin Nair", 22, 179]\n\nfor i in range (len(details)):\n    print(i)',
   );
-  await expect(p.locator(".output pre")).toHaveText("0\n1\n2");
+  await expectPrediction(p, "0\n1\n2");
   await replace(
     p,
     'details=["Ashwin Nair", 22, 179]\n\nfor i in range (len(details)):\n    print(details[i])',
   );
-  await expect(p.locator(".output pre")).toHaveText("Ashwin Nair\n22\n179");
+  await expectPrediction(p, "Ashwin Nair\n22\n179");
   for (const axis of ["vertical", "horizontal"]) {
     const grip = p.locator(".divider." + axis);
     await grip.focus();
-    await p.keyboard.press("ArrowRight");
+    await p.keyboard.press(axis === "vertical" ? "ArrowRight" : "ArrowUp");
     await expect(grip).toHaveAttribute(
       "aria-valuenow",
-      axis === "vertical" ? "53" : "45",
+      axis === "vertical" ? "53" : "28",
     );
   }
 });
@@ -120,9 +159,7 @@ test("three memory steps, mutations and moves", async ({ page: p }) => {
   await button(p, "Previous step").click();
   for (const id of ["mutable", "move", "arithmetic"]) {
     await openCase(p, id);
-    await expect(p.locator(".output pre")).toHaveText(
-      samples.find((e) => e.id === id)!.pythonOutput,
-    );
+    await expectPrediction(p, samples.find((e) => e.id === id)!.pythonOutput);
     await button(p, "Memory").click();
     if (id === "arithmetic") await expect(p.locator(".notice")).toBeVisible();
     else {
@@ -148,10 +185,12 @@ test("line selection preserves the active inspector tab", async ({ page: p }) =>
   await line(7).click();
   await expect(button(p, "Memory")).toHaveClass(/active/);
   await expect(p.locator(".walk .notice")).toBeVisible();
+  await expect(p.locator(".content .fleck-slot canvas")).toBeVisible();
   await button(p, "Output").click();
   await line(5).click();
   await expect(button(p, "Output")).toHaveClass(/active/);
   await expect(p.locator(".content .fleck-slot canvas")).toBeVisible();
+  await expect(p.locator(".console > pre")).toHaveText("50\n[12, 18, 20]");
 });
 
 test("mobile memory shows Fleck, the explanation and the diagram", async ({ browser }) => {
@@ -182,6 +221,7 @@ test("iPhone-sized tabs, touch and reduced motion", async ({ browser }) => {
   await p.screenshot({ path: "test-results/mobile.png" });
   const sprite = p.locator(".lesson-body canvas");
   await expect(sprite).toHaveAttribute("data-frame", "0");
+  expect((await sprite.boundingBox())!.width).toBe(48);
   await p
     .locator(".python .view-line")
     .nth(3)
@@ -191,7 +231,7 @@ test("iPhone-sized tabs, touch and reduced motion", async ({ browser }) => {
   await button(p, "Python").tap();
   await expect(p.locator(".python .linked-number")).toHaveText("4");
   await expect(sprite).toHaveAttribute("data-frame", "0");
-  for (const title of ["Memory", "Test cases", "Explain"]) {
+  for (const title of ["Memory", "Output", "Explain"]) {
     await button(p, title).tap();
     expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(
       390,

@@ -10,3 +10,4 @@
 *.log
 /playground/public/python.wasm
 /playground/public/python-wasi-*.txt
+.originkit/

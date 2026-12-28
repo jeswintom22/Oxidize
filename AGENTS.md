@@ -1,8 +1,14 @@
 # Oxidize — project handoff
 
-**Start here.** Build a working Python-to-Rust learning playground for Ashwin Salil Nair. Read this file and inspect the accompanying `Oxy-Pack.zip`. The ZIP contains the mascot assets and a sprite viewer. The transpiler and playground still need to be built. A new chat should be able to start with these two files alone.
+**Start here.** Read [PROGRESS.md](PROGRESS.md), starting at **Latest checkpoint**, before working on Oxidise. Continue from the current workspace. The compiler, playground and deployment already exist. The original build targets below are historical where the checkpoint records a newer decision. The current landing opens before the workspace, and Fleck the cat is the active mascot.
 
 If Ashwin asks you to build Oxidize, inspect the workspace, preserve existing work, then implement, run and test the project. Do not stop at a plan or a static mockup. If there is an existing implementation, continue from it. Keep this file at the project root. Follow any newer instructions from Ashwin.
+
+## Progress handoff for every chat
+
+- After every user query in this project, update the root [PROGRESS.md](PROGRESS.md) before the final reply. For an advice-only or research-only query, record the outcome and any decision that affects future work.
+- Update the checkpoint as meaningful changes are made. Record what changed, affected paths, checks actually run and their results, decisions to preserve, and anything still pending. Distinguish local, pushed, and deployed changes.
+- Keep the newest checkpoint at the top, above historical notes. Keep entries concise and retain earlier context when it remains useful. Follow any newer instruction from Ashwin about which files may be edited.
 
 ## Product
 

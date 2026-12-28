@@ -6,13 +6,14 @@ Use this file when changing the browser interface, visual design, interaction pa
 
 Oxidise teaches Rust through comparison with Python. The editor is the main workspace: users edit Python, inspect generated Rust, follow linked source locations, and learn the ownership or language change behind the selected code. Keep the interface compact and useful for writing code. Avoid turning the editor into a marketing page or adding decorative UI that takes space from code.
 
-The primary route should open directly into the playground on the borrowing example. Learn Rust is a separate navigable experience, and returning to the editor should preserve the user's draft and editing context.
+The primary route opens the centered landing page with the clickable glyph morph, gold animated Start coding button, and translation accordion. The shadcn.io Mesh Gradient uses `#151B2B`, `#555C78`, `#6F86BF`, and `#C7656F` at an angle of `-5`. It responds to pointer movement, holds a still frame with reduced motion, and uses a CSS fallback when WebGL is unavailable. The wordmark morphs from ice white (`#EDF6FF`) to pale apricot (`#FFE0C2`). Opening the guide keeps the hero in place when there is room below it. On shorter screens, shift the group only as needed and compact the hero if the full guide would otherwise overflow. Start coding opens the workspace, where visitors can find Learn Rust, examples and Rust export. Returning from Learn Rust preserves the user's draft and editing context.
 
 ## Current implementation to preserve
 
 - React and TypeScript UI is under `playground/src/`.
 - The playground is organized around the editor, a lower Explain/Memory/Tests area, Oxy, diagnostics, and output. Inspect `main.tsx`, `studio.css`, `style.css`, and the component modules before editing.
 - The Python and Rust panes currently have distinct blue and copper accents with dark tinted surfaces. Keep this language distinction unless a deliberate redesign replaces it consistently.
+- The IDE uses the 21st Code Block’s rounded frame, inset filename tab, copy feedback, and compact language and line-count footer around both Monaco panes. Use deeper shades of the current Python blue and Rust copper. Keep the language-colored highlights, live Python editing, linked read-only Rust, export actions, and phone language switcher.
 - Current controls include example selection, draft switching, live translation status, line linking, Error Lens, Run, Copy/export, and mobile Python/Rust tabs. Keep each visible action functional or label it clearly unavailable.
 - The output console accepts stdin and reports Python and Rust results separately. Preserve the distinction between translation, compilation, execution, and output comparison.
 - Learn Rust has its own topic navigation and lesson content. Preserve editor navigation and draft state when entering or leaving Learn.

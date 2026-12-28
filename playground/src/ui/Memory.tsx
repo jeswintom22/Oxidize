@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { MemoryEvent } from "../engine/types";
 function Pointer({ kind }: { kind: string }) {
   const borrow = kind !== "owner";
@@ -23,15 +24,16 @@ function Pointer({ kind }: { kind: string }) {
 export function Memory({
   event: m,
   step,
+  controls,
 }: {
   event?: MemoryEvent;
   step: number;
+  controls?: ReactNode;
 }) {
   if (!m)
     return (
       <p className="notice">
-        No memory walkthrough for this selection. Try assigning a list and
-        passing it to a function, or moving it into another name.
+        Select a line that borrows or moves a list to see its memory walkthrough.
       </p>
     );
   const move = m.kind === "move",
@@ -66,6 +68,7 @@ export function Memory({
   return (
     <section className="memory">
       <div className="story">
+        {controls}
         <small>Conceptual model</small>
         <h3>{title}</h3>
         <p>{why[step]}</p>

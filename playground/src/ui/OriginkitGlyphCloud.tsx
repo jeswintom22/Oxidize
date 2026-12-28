@@ -100,21 +100,11 @@ function parseRGB(input: string | undefined, fb: [number, number, number]): [num
     return fb
 }
 
-type Pt = { x: number; y: number }
-type Mask = { img: ImageData; size: number; unit?: number }
+type Pt = { x: number; y: number; ink?: [number, number, number] }
+type TextLayout = { lines: string[]; font: string; x: number; y: number; lineStep: number }
+type Mask = { img: ImageData; size: number; unit?: number; center?: Pt; text?: TextLayout }
 
 const MASK_SIZE = 960
-const PYTHON_BLUE = [91, 174, 235]
-const PYTHON_CYAN = [105, 195, 229]
-const PYTHON_GOLD = [255, 211, 67]
-
-function pythonInk(x: number): number[] {
-    const t = clampN(x + 0.5, 0, 1)
-    const a = t < 0.48 ? PYTHON_BLUE : PYTHON_CYAN
-    const b = t < 0.48 ? PYTHON_CYAN : PYTHON_GOLD
-    const f = t < 0.48 ? t / 0.48 : (t - 0.48) / 0.52
-    return a.map((v, i) => v + (b[i] - v) * f)
-}
 
 function maskCanvas(size: number) {
     const c = document.createElement("canvas")
@@ -156,12 +146,16 @@ function maskFromText(text: string, family: string, weight: string, size: number
     let widest = 1
     for (const ln of referenceLines) widest = Math.max(widest, x.measureText(ln).width)
     const fs = Math.max(4, Math.min((box / widest) * probe, box / (maxLines * 1.12)))
-    x.font = weight + " " + fs.toFixed(1) + "px " + family
+    const font = weight + " " + fs.toFixed(1) + "px " + family
+    x.font = font
     x.fillStyle = "#000"
     const step = fs * 1.12
     const y0 = size / 2 - ((lines.length - 1) * step) / 2
     for (let i = 0; i < lines.length; i++) x.fillText(lines[i], size / 2, y0 + i * step)
-    return { img: x.getImageData(0, 0, size, size), size, unit: box }
+    return {
+        img: x.getImageData(0, 0, size, size), size, unit: box,
+        text: { lines, font, x: size / 2, y: y0, lineStep: step },
+    }
 }
 
 // Alpha where the source has any, luminance where it does not, so a PNG cutout and
@@ -203,7 +197,7 @@ function maskFromImage(im: HTMLImageElement, size: number): Mask | null {
 
 // Points scattered evenly INSIDE the mask, centred and normalised to its own
 // bounding box, so a wide mark and a tall one fill the same frame.
-function fitPoints(mask: Mask | null, spacing: number, rand: () => number): Pt[] {
+function fitPoints(mask: Mask | null, spacing: number, rand: () => number, sampleInk = false): Pt[] {
     const out: Pt[] = []
     if (!mask) return out
     const S = mask.size
@@ -230,6 +224,7 @@ function fitPoints(mask: Mask | null, spacing: number, rand: () => number): Pt[]
     const span = mask.unit ?? (Math.max(x1 - x0, y1 - y0) || 1)
     const mx = (x0 + x1) / 2
     const my = (y0 + y1) / 2
+    if (mask.text) mask.center = { x: mx, y: my }
     // a jittered grid at the glyph's own advance: letters sit shoulder to shoulder
     // without stacking into a smear
     const cell = Math.max(1.6, spacing * span)
@@ -240,7 +235,12 @@ function fitPoints(mask: Mask | null, spacing: number, rand: () => number): Pt[]
             const ix = jx | 0
             const iy = jy | 0
             if (ix < 0 || ix >= S || iy < 0 || iy >= S || !hit[iy * S + ix]) continue
-            out.push({ x: (jx - mx) / span, y: (jy - my) / span })
+            const pixel = (iy * S + ix) * 4
+            out.push({
+                x: (jx - mx) / span,
+                y: (jy - my) / span,
+                ink: sampleInk ? [data[pixel], data[pixel + 1], data[pixel + 2]] : undefined,
+            })
         }
     }
     return out
@@ -248,7 +248,7 @@ function fitPoints(mask: Mask | null, spacing: number, rand: () => number): Pt[]
 
 function markKeyOf(v: Record<string, number | string>, spacing: number, markSize: number): string {
     return [
-        v.source, v.textA, v.textB, v.fontFamily, v.fontWeight,
+        v.sourceA, v.sourceB, v.textA, v.textB, v.fontFamily, v.fontWeight,
         v.shapeA, v.shapeB, v.imageA, v.imageB, spacing, markSize,
     ].join("|")
 }
@@ -267,6 +267,8 @@ const CLOUD_DEFAULTS: Required<CloudGroup> = { markSize: 100, spacing: 106, brea
 
 type MarkGroup = {
     source?: string
+    sourceA?: string
+    sourceB?: string
     textA?: string
     textB?: string
     shapeA?: string
@@ -290,17 +292,21 @@ interface Props {
     height?: number
     toggle?: number
     background?: string
+    brandColor?: string
     baseColor?: string
     mark?: MarkGroup
     glyphSize?: number
     speed?: number
     cloud?: CloudGroup
+    imageUnderlay?: React.RefObject<HTMLImageElement | null>
+    settleText?: boolean
 }
 
 function __OriginkitBase_MorphingGlyphCloud(props: Props) {
     const {
         style,
         background = "#0B0C0E",
+        brandColor = "#EDF6FF",
         baseColor = "#00FFFA",
         mark,
         glyphSize = 77,
@@ -308,6 +314,8 @@ function __OriginkitBase_MorphingGlyphCloud(props: Props) {
         cloud,
         width,
         height,
+        imageUnderlay,
+        settleText = false,
     } = props
 
     // A group the designer never opened arrives undefined; spread-merging over a
@@ -327,8 +335,10 @@ function __OriginkitBase_MorphingGlyphCloud(props: Props) {
     const vRef = useRef<Record<string, number | string>>({})
     vRef.current = {
         base: baseColor,
+        brand: brandColor,
         toggle: num(props.toggle, 0),
-        source: String(mark_.source || "text"),
+        sourceA: mark_.sourceA ?? mark_.source,
+        sourceB: mark_.sourceB ?? mark_.source,
         textA: String(mark_.textA ?? ""),
         textB: String(mark_.textB ?? ""),
         shapeA: shapeKey(mark_.shapeA, "circle"),
@@ -353,8 +363,10 @@ function __OriginkitBase_MorphingGlyphCloud(props: Props) {
 
         let pair: [Pt, Pt][] = []
         let extentA: Pt = { x: 0.5, y: 0.5 }, extentB: Pt = { x: 0.5, y: 0.5 }
-        let glyphs: { c: string; ph: number; sp: number; wob: number; ink: number[] }[] = []
+        let glyphs: { c: string; ph: number; sp: number; wob: number }[] = []
         let builtKey = ""
+        let destination: { text: TextLayout; center: Pt; unit: number } | undefined
+        if (settleText) void document.fonts.load(`700 100px ${FACE}`).then(() => { builtKey = "" }, () => {})
 
         // Two images have to BOTH be decoded before the pairing means anything, so a
         // side that has not arrived yet falls back to its built-in shape and the
@@ -383,11 +395,12 @@ function __OriginkitBase_MorphingGlyphCloud(props: Props) {
             const fallbackPath = side === "A" ? PATH_A : PATH_B
             // No load, no taint, no async: a shape is already a path, so this side
             // never has to fall through to the built-in and wait for an onload.
-            if ((v.source as string) === "shape") {
+            const source = v[`source${side}`]
+            if (source === "shape") {
                 const key = v[("shape" + side) as "shapeA" | "shapeB"] as string
                 return maskFromPath(SHAPES[key] || fallbackPath, MASK_SIZE)
             }
-            if ((v.source as string) === "image") {
+            if (source === "image") {
                 const url = v[("image" + side) as "imageA" | "imageB"] as string
                 if (!url) return maskFromPath(fallbackPath, MASK_SIZE)
                 const slot = side === "A" ? "a" : "b"
@@ -396,10 +409,10 @@ function __OriginkitBase_MorphingGlyphCloud(props: Props) {
                     media[urlKey] = url
                     media[slot] = null
                     loadInto(slot, url)
-                    return maskFromPath(fallbackPath, MASK_SIZE)
+                    return imageUnderlay && side === "A" ? null : maskFromPath(fallbackPath, MASK_SIZE)
                 }
                 const im = media[slot]
-                if (!im) return maskFromPath(fallbackPath, MASK_SIZE)
+                if (!im) return imageUnderlay && side === "A" ? null : maskFromPath(fallbackPath, MASK_SIZE)
                 return maskFromImage(im, MASK_SIZE) || maskFromPath(fallbackPath, MASK_SIZE)
             }
             const text = String(v[("text" + side) as "textA" | "textB"] || "").trim()
@@ -419,21 +432,24 @@ function __OriginkitBase_MorphingGlyphCloud(props: Props) {
             // letters come out too sparse to read.
             const gap = ((FS * 0.6 * 1.06) / Math.max(0.05, markSize)) * spacing
             const maskA = maskFor(v, "A"), maskB = maskFor(v, "B")
-            let A = fitPoints(maskA, gap, rand)
+            const sampleInk = v.sourceA === "image"
+            let A = fitPoints(maskA, gap, rand, sampleInk)
             let B = fitPoints(maskB, gap, rand)
             // Sample the smaller word more densely before pairing. Otherwise
             // taking the shorter point list leaves holes in the larger word.
             if (A.length && B.length) {
-                if (A.length < B.length) A = fitPoints(maskA, gap * Math.sqrt(A.length / B.length) * 0.95, rand)
+                if (A.length < B.length) A = fitPoints(maskA, gap * Math.sqrt(A.length / B.length) * 0.95, rand, sampleInk)
                 else if (B.length < A.length) B = fitPoints(maskB, gap * Math.sqrt(B.length / A.length) * 0.95, rand)
             }
             pair = []
             glyphs = []
+            destination = settleText && maskB?.text && maskB.center && maskB.unit
+                ? { text: maskB.text, center: maskB.center, unit: maskB.unit }
+                : undefined
             builtKey = markKeyOf(v, spacing, markSize)
             if (!A.length || !B.length) return
             const oa = byAngle(A)
             const ob = byAngle(B)
-            const sourceHalfWidth = A.reduce((max, point) => Math.max(max, Math.abs(point.x)), 0) || 0.5
             const M = Math.min(A.length, B.length, 8000)
             for (let j = 0; j < M; j++) {
                 pair.push([A[oa[((j * A.length) / M) | 0]], B[ob[((j * B.length) / M) | 0]]])
@@ -450,7 +466,6 @@ function __OriginkitBase_MorphingGlyphCloud(props: Props) {
                     ph: rand() * Math.PI * 2,
                     sp: 0.55 + rand() * 0.9,
                     wob: 0.4 + rand() * 0.8,
-                    ink: pythonInk(pair[i][0].x / (2 * sourceHalfWidth)),
                 })
             }
         }
@@ -458,9 +473,9 @@ function __OriginkitBase_MorphingGlyphCloud(props: Props) {
         let raf = 0
         let last = performance.now()
         let clock = 0
-        let m = 0
-        let target = 0
-        let seenToggle = 0
+        let seenToggle = Number(vRef.current.toggle)
+        let target = seenToggle % 2
+        let m = target
 
         const render = (now: number) => {
             const dt = Math.min(0.05, (now - last) / 1000)
@@ -493,7 +508,7 @@ function __OriginkitBase_MorphingGlyphCloud(props: Props) {
             const ptr = ptrRef.current
             if (v.toggle !== seenToggle) {
                 seenToggle = v.toggle as number
-                target = 1 - target
+                target = seenToggle % 2
             }
 
             m += (target - m) * Math.min(1, (dt * sp) / MORPH_TAU)
@@ -503,15 +518,44 @@ function __OriginkitBase_MorphingGlyphCloud(props: Props) {
             const u = Math.min(cw, ch)
             const span = Math.min(cw * 0.88, ch * 4.8) * (v.markSize as number)
             // Fit each mark inside the canvas, including multiline text.
-            const scaleA = Math.min(span, cw * 0.88 / (2 * extentA.x), ch * 0.82 / (2 * extentA.y))
+            const underlay = imageUnderlay?.current
+            const imageBlend = underlay ? clampN(m / 0.24, 0, 1) : 1
+            const imageGlyphOpacity = imageBlend * imageBlend * (3 - 2 * imageBlend)
+            const textBlend = destination ? clampN((m - 0.76) / 0.21, 0, 1) : 0
+            const textOpacity = textBlend * textBlend * (3 - 2 * textBlend)
+            const glyphOpacity = imageGlyphOpacity * (1 - textOpacity)
+            if (underlay) underlay.style.opacity = String(1 - imageGlyphOpacity)
+            const scaleA = underlay?.clientWidth || Math.min(span, cw * 0.88 / (2 * extentA.x), ch * 0.82 / (2 * extentA.y))
             const scaleB = Math.min(span, cw * 0.88 / (2 * extentB.x), ch * 0.82 / (2 * extentB.y))
             const cx = cw / 2
             const cy = ch / 2
+            if (destination && textOpacity > 0) {
+                const { text, center, unit } = destination
+                const scale = scaleB / unit
+                // Reuse the mask's coordinates so the solid letters land exactly in the glyph silhouette.
+                ctx.save()
+                ctx.translate(cx, cy)
+                ctx.scale(scale, scale)
+                ctx.translate(-center.x, -center.y)
+                ctx.globalAlpha = textOpacity
+                ctx.fillStyle = v.base as string
+                ctx.textAlign = "center"
+                ctx.textBaseline = "middle"
+                ctx.font = text.font
+                text.lines.forEach((line, i) => ctx.fillText(line, text.x, text.y + i * text.lineStep))
+                ctx.restore()
+            }
+            if (!glyphOpacity) {
+                raf = requestAnimationFrame(render)
+                return
+            }
             const fs = span * FS * (v.glyphSize as number)
             const travel = 4 * e * (1 - e) // loosest at the halfway point
             const breath = u * 0.0035 * (v.breath as number)
 
-            const copper = parseRGB(v.base as string, [244, 132, 77])
+            const brand = parseRGB(v.brand as string, [237, 246, 255])
+            const description = parseRGB(v.base as string, [255, 224, 194])
+            const rgb = brand.map((channel, i) => Math.round(channel + (description[i] - channel) * e)).join(",")
             ctx.textAlign = "center"
             ctx.textBaseline = "middle"
             ctx.font = "bold " + fs.toFixed(2) + "px " + FACE
@@ -545,10 +589,10 @@ function __OriginkitBase_MorphingGlyphCloud(props: Props) {
                         a = 0.98 - 0.35 * push * hv
                     }
                 }
-                const rgb = Math.round(g.ink[0] + (copper[0] - g.ink[0]) * e) + "," +
-                    Math.round(g.ink[1] + (copper[1] - g.ink[1]) * e) + "," +
-                    Math.round(g.ink[2] + (copper[2] - g.ink[2]) * e)
-                ctx.fillStyle = "rgba(" + rgb + "," + Math.max(0, a).toFixed(3) + ")"
+                const ink = p[0].ink && e < 1
+                    ? p[0].ink.map((channel, i) => Math.round(channel + (description[i] - channel) * e)).join(",")
+                    : rgb
+                ctx.fillStyle = "rgba(" + ink + "," + Math.max(0, a * glyphOpacity).toFixed(3) + ")"
                 ctx.fillText(g.c, pxx, pyy)
             }
 
@@ -576,11 +620,12 @@ function __OriginkitBase_MorphingGlyphCloud(props: Props) {
 
         return () => {
             cancelAnimationFrame(raf)
+            if (imageUnderlay?.current) imageUnderlay.current.style.opacity = ""
             canvas.removeEventListener("pointermove", track)
             canvas.removeEventListener("pointerenter", track)
             canvas.removeEventListener("pointerleave", onLeave)
         }
-    }, [])
+    }, [imageUnderlay, settleText])
 
     return (
         <div

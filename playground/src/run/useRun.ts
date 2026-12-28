@@ -1,19 +1,28 @@
 import { useEffect, useRef, useState } from "react";
 export const canRun = import.meta.env.VITE_STATIC_DEMO !== "true";
-type Result = { stdout: string; stderr: string; exit: number };
+type Result = {
+  stdout: string;
+  stderr: string;
+  exit: number;
+  transcript?: string;
+  prompts?: string[];
+};
 type State = {
   source: string;
-  stdin: string;
+  rustSource: string;
   python?: Result;
   rust?: Result;
   phase: string;
   error?: string;
+  transcript?: string;
+  input?: { offset: number; prompts: string[]; transcript: string };
 };
 async function execute(
   program: ArrayBuffer,
   stdin: string,
   signal: AbortSignal,
   source?: string,
+  supplied?: number,
 ) {
   signal.throwIfAborted();
   return new Promise<Result>((resolve, reject) => {
@@ -42,7 +51,7 @@ async function execute(
       cleanup();
       reject(Error("The browser worker could not start."));
     };
-    w.postMessage({ program, source, stdin }, [program]);
+    w.postMessage({ program, source, stdin, supplied }, [program]);
   });
 }
 async function build(source: string, rust: string, signal: AbortSignal) {
@@ -73,62 +82,112 @@ async function build(source: string, rust: string, signal: AbortSignal) {
     );
   return response.arrayBuffer();
 }
-export function useRun(source: string, rust: string, stdin: string) {
+export function useRun(source: string, rust: string) {
   const [state, set] = useState<State>();
   const controller = useRef<AbortController | null>(null);
+  const receiveInput = useRef<((values: string[]) => boolean) | null>(null);
   useEffect(() => {
     set(undefined);
     return () => {
       controller.current?.abort();
       controller.current = null;
+      receiveInput.current = null;
     };
-  }, [source, stdin]);
+  }, [source, rust]);
   async function start() {
     controller.current?.abort();
     const c = new AbortController();
     controller.current = c;
     const signal = c.signal;
-    const input = stdin && !stdin.endsWith("\n") ? stdin + "\n" : stdin;
     const update = (delta: Partial<State>) => {
       if (controller.current === c)
-        set((prev) => ({ ...prev, source, stdin, phase: "", ...delta }));
+        set((prev) => ({
+          ...prev,
+          source,
+          rustSource: rust,
+          phase: "",
+          ...delta,
+        }));
     };
-    set({ source, stdin, phase: "Starting Python…" });
-    const timeout = setTimeout(() => c.abort(), 45000);
-    try {
-      const python = fetch("/python.wasm", { signal }).then(async (r) => {
-        if (!r.ok) throw Error("Python runtime unavailable.");
-        return execute(await r.arrayBuffer(), input, signal, source);
+    set({ source, rustSource: rust, phase: "Starting Python…" });
+    let stdin = "";
+    let offset = 0;
+    function requestInput(prompts: string[], transcript: string) {
+      signal.throwIfAborted();
+      return new Promise<void>((resolve, reject) => {
+        const abort = () => reject(Error("Execution stopped."));
+        signal.addEventListener("abort", abort, { once: true });
+        receiveInput.current = (answers) => {
+          if (
+            signal.aborted ||
+            answers.length !== prompts.length ||
+            answers.some((answer) => /[\r\n]/.test(answer))
+          )
+            return false;
+          const next = stdin + answers.join("\n") + "\n";
+          if (new TextEncoder().encode(next).length > 8192) return false;
+          stdin = next;
+          offset += answers.length;
+          signal.removeEventListener("abort", abort);
+          receiveInput.current = null;
+          update({ phase: "Running Python…", input: undefined });
+          resolve();
+          return true;
+        };
+        update({
+          phase: "Waiting for input",
+          transcript,
+          input: { offset, prompts, transcript },
+        });
       });
-      const compiled = build(source, rust, signal);
-      const [py, rs] = await Promise.allSettled([
-        python.then((result) => {
-          update({ python: result, phase: "Waiting for Rust…" });
-          return result;
-        }),
-        compiled.then((program) => {
-          update({ phase: "Running Rust…" });
-          return execute(program, input, signal);
-        }),
-      ]);
-      const errors = [py, rs].flatMap((v) =>
-        v.status === "rejected" ? [String(v.reason)] : [],
+    }
+    try {
+      const response = await fetch("/python.wasm", {
+        signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+      });
+      if (!response.ok) throw Error("Python runtime unavailable.");
+      const runtime = await response.arrayBuffer();
+      let python = await execute(
+        runtime.slice(0),
+        stdin,
+        signal,
+        source,
+        offset,
       );
+      while (python.prompts && python.exit === 0) {
+        if (offset >= 64) throw Error("Stopped after 64 input values.");
+        await requestInput(
+          python.prompts.slice(0, 64 - offset),
+          python.transcript ?? "",
+        );
+        python = await execute(runtime.slice(0), stdin, signal, source, offset);
+      }
+      update({ python, phase: "Waiting for Rust…" });
+      const program = await build(
+        source,
+        rust,
+        AbortSignal.any([signal, AbortSignal.timeout(30000)]),
+      );
+      update({ phase: "Running Rust…" });
+      update({ rust: await execute(program, stdin, signal) });
+    } catch (error) {
       update({
-        python: py.status === "fulfilled" ? py.value : undefined,
-        rust: rs.status === "fulfilled" ? rs.value : undefined,
-        error: signal.aborted ? "Execution stopped." : errors.join("\n"),
+        error: signal.aborted ? "Execution stopped." : String(error),
+        input: undefined,
       });
     } finally {
-      clearTimeout(timeout);
-      if (controller.current === c) controller.current = null;
+      if (controller.current === c) {
+        controller.current = null;
+        receiveInput.current = null;
+      }
     }
   }
   return {
     state:
-      state?.source === source && state.stdin === stdin ? state : undefined,
+      state?.source === source && state.rustSource === rust ? state : undefined,
     start,
     stop: () => controller.current?.abort(),
+    submitInput: (values: string[]) => receiveInput.current?.(values) ?? false,
   };
 }
 export type RunState = State;
