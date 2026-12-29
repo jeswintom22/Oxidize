@@ -5,6 +5,8 @@ import CardSwap, { Card, type CardSwapHandle } from "../components/ui/CardSwap.j
 export type LearnCard = {
   id: string;
   title: string;
+  lessonTitle?: string;
+  level: "Beginner" | "Intermediate" | "Advanced";
   group: string;
   description?: string;
   href: string;

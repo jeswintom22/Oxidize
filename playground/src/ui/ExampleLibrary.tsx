@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import {
   ArrowUpRight, Bookmark, Boxes, Braces, Code2, GitBranch, Layers,
-  LayoutGrid, Maximize2, Search, KeyRound, X,
+  LayoutGrid, Maximize2, Search, KeyRound, Package, Repeat, X,
 } from "lucide-react";
 import { Fleck, type Mode } from "../fleck/Fleck";
 import { ExampleComparison, useExampleMappings } from "./ExampleComparison";
@@ -9,8 +9,9 @@ import { LearnCardSwap, type LearnCard } from "./LearnCardSwap";
 import "./example-library.css";
 
 const bookmarkKey = "oxidise.library.bookmarks";
+const levels = ["All levels", "Beginner", "Intermediate", "Advanced"] as const;
 const icons: Record<string, typeof Code2> = {
-  Ownership: KeyRound, Collections: Boxes, Functions: Braces, "Control flow": GitBranch,
+  Basics: Package, Ownership: KeyRound, Collections: Boxes, Functions: Braces, "Control flow": GitBranch,
 };
 
 function readBookmarks(): string[] {
@@ -22,8 +23,9 @@ function readBookmarks(): string[] {
   }
 }
 
-export function ExampleLibrary({ cards, motion }: { cards: LearnCard[]; motion: Mode }) {
+export function ExampleLibrary({ cards, motion, children }: { cards: LearnCard[]; motion: Mode; children: ReactNode }) {
   const [view, setView] = useState<"Grid" | "Stack">("Grid");
+  const [level, setLevel] = useState<typeof levels[number]>("All levels");
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState("");
   const [savedOnly, setSavedOnly] = useState(false);
@@ -36,9 +38,10 @@ export function ExampleLibrary({ cards, motion }: { cards: LearnCard[]; motion: 
   const filter = query.trim().toLowerCase();
   const words = filter.split(/\s+/);
   const visible = cards.filter(card => {
+    if (level !== "All levels" && card.level !== level) return false;
     if (savedOnly && !saved.includes(card.id)) return false;
     if (group && group !== card.group) return false;
-    const text = [card.title, card.group, card.id, card.description, card.source, card.rust].join(" ").toLowerCase();
+    const text = [card.title, card.lessonTitle, card.level, card.group, card.id, card.description, card.source, card.rust].join(" ").toLowerCase();
     return words.every(word => text.includes(word));
   });
   const surprise = filter === "fleck" || filter === "import this";
@@ -46,6 +49,19 @@ export function ExampleLibrary({ cards, motion }: { cards: LearnCard[]; motion: 
   useEffect(() => {
     if (detail) dialog.current?.showModal();
   }, [detail]);
+
+  useEffect(() => {
+    function focusSearch(event: KeyboardEvent) {
+      if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
+      if (document.querySelector("dialog[open]")) return;
+      if (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable]")) return;
+      event.preventDefault();
+      search.current?.focus();
+      search.current?.select();
+    }
+    document.addEventListener("keydown", focusSearch);
+    return () => document.removeEventListener("keydown", focusSearch);
+  }, []);
 
   function bookmark(card: LearnCard) {
     const marked = saved.includes(card.id);
@@ -83,17 +99,19 @@ export function ExampleLibrary({ cards, motion }: { cards: LearnCard[]; motion: 
   }
 
   function renderCard(card: LearnCard, previewLines = 3) {
-    const Icon = icons[card.group] ?? Code2;
-    return <div className="example-card" data-topic={card.group} key={card.id}
+    const Icon = card.id === "loops" ? Repeat : icons[card.group] ?? Code2;
+    return <div className="example-card" data-topic={card.group} data-example={card.id} key={card.id}
       onClick={event => {
         if (view === "Grid" && !(event.target as Element).closest("button, a")) setDetail(card);
       }}>
       <div className="example-heading">
-        <span className="example-topic"><Icon aria-hidden="true" />{card.group}</span>
+        <span className="example-icon" aria-hidden="true">{card.id === "arithmetic" ? "ƒ" : <Icon />}</span>
+        <div>
+          <h2>{card.title}</h2>
+          <div className="example-topic">{card.level}<span>·</span>{card.group}</div>
+        </div>
         {bookmark(card)}
       </div>
-      <h2>{card.title}</h2>
-      <p>{card.description}</p>
       <ExampleComparison card={card} mappings={mappings?.[card.id]} previewLines={previewLines} />
       <div className="example-actions">
         <button aria-label={`Compare ${card.title}`} onClick={() => setDetail(card)}>
@@ -105,20 +123,29 @@ export function ExampleLibrary({ cards, motion }: { cards: LearnCard[]; motion: 
   }
 
   return <section className="example-library" aria-label="Example library" data-motion={motion}>
+    <div className="library-navigation">
+      {children}
+      <div className="library-options">
+        <span className="example-count" role="status">{visible.length} {visible.length === 1 ? "example" : "examples"}</span>
+        <select aria-label="Filter by topic" value={group} onChange={event => setGroup(event.target.value)}>
+          <option value="">All topics</option>
+          {groups.map(topic => <option key={topic}>{topic}</option>)}
+        </select>
+        <button className="saved-only" aria-pressed={savedOnly} onClick={() => setSavedOnly(!savedOnly)}>
+          <Bookmark aria-hidden="true" fill={savedOnly ? "currentColor" : "none"} /> Saved
+        </button>
+      </div>
+    </div>
     <div className="library-toolbar">
       <label className="example-search">
         <Search aria-hidden="true" />
-        <input ref={search} type="search" aria-label="Search examples" placeholder="Search examples or code"
+        <input ref={search} type="search" aria-label="Search examples" aria-keyshortcuts="/" placeholder="Search examples..."
           value={query} onChange={event => setQuery(event.target.value)} />
+        <kbd aria-hidden="true">/</kbd>
       </label>
-      <select aria-label="Filter by topic" value={group} onChange={event => setGroup(event.target.value)}>
-        <option value="">All topics</option>
-        {groups.map(topic => <option key={topic}>{topic}</option>)}
-      </select>
-      <button className="saved-only" aria-pressed={savedOnly} onClick={() => setSavedOnly(!savedOnly)}>
-        <Bookmark aria-hidden="true" fill={savedOnly ? "currentColor" : "none"} /> Saved
-      </button>
-      <span className="example-count" role="status">{visible.length} {visible.length === 1 ? "example" : "examples"}</span>
+      <div role="group" aria-label="Difficulty" className="example-levels">
+        {levels.map(item => <button key={item} aria-pressed={level === item} onClick={() => setLevel(item)}>{item}</button>)}
+      </div>
       <div role="group" aria-label="Example layout" className="example-views">
         <button aria-pressed={view === "Grid"} onClick={() => setView("Grid")}><LayoutGrid /> Grid</button>
         <button aria-pressed={view === "Stack"} onClick={() => setView("Stack")}><Layers /> Stack</button>
@@ -131,6 +158,7 @@ export function ExampleLibrary({ cards, motion }: { cards: LearnCard[]; motion: 
           savedOnly && !saved.length ? "No saved examples yet" : "No matching examples"}</h2>
         <button onClick={() => {
           setQuery("");
+          setLevel("All levels");
           setSavedOnly(false);
           setGroup("");
           search.current?.focus();
