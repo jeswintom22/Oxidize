@@ -1,71 +1,104 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowLeft,
-  ArrowRight,
+  ArrowUpRight,
   BookOpen,
   Check,
   ChevronRight,
   ExternalLink,
   Search,
-  PanelLeftClose,
-  PanelLeftOpen,
+  FlaskConical,
 } from "lucide-react";
-import { type Mode } from "../fleck/Fleck";
+import { Fleck, type Mode } from "../fleck/Fleck";
+import { useTranslation } from "../engine/useTranslation";
+import type { Mapping, Side } from "../engine/types";
+import { Memory } from "./Memory";
 import { monaco } from "../editor/setup";
-import { CopyButton, Language } from "./controls";
+import { CopyButton, Language, Steps } from "./controls";
 import { readCompletedTopics, saveTopicCompletion } from "./topicProgress";
 import { topics } from "./topics";
 import "./learn.css";
 
-export function Code({
+function covers(m: Mapping, side: Side, line: number) {
+  const span = m[side];
+  return span.start.line <= line && span.end.line >= line;
+}
+
+function Code({
   language,
   text,
+  mapping,
+  select,
 }: {
-  language: "rust" | "python";
+  language: Side;
   text: string;
+  mapping?: Mapping;
+  select: (side: Side, line: number) => void;
 }) {
   const code = useMemo(() => {
     const lines = text.trimEnd().split("\n");
-    return monaco.editor.tokenize(text.trimEnd(), language).map((tokens, i) => (
-      <span className="book-line" key={i}>
-        {tokens.map((token, j) => (
-          <span
-            key={token.offset}
-            className={"book-" + token.type.split(".")[0]}
-          >
-            {lines[i].slice(token.offset, tokens[j + 1]?.offset)}
-          </span>
-        ))}
-      </span>
-    ));
+    return monaco.editor.tokenize(text.trimEnd(), language).map((tokens, i) =>
+      tokens.map((token, j) => (
+        <span key={token.offset} className={"book-" + token.type.split(".")[0]}>
+          {lines[i].slice(token.offset, tokens[j + 1]?.offset)}
+        </span>
+      )),
+    );
   }, [text, language]);
+  const name = language === "python" ? "main.py" : "main.rs";
   return (
-    <section className="book-code">
-      <div>
-        <Language side={language} />
-        {language === "python" ? "Python" : "Rust"}
-        <CopyButton text={text} />
+    <section className="book-code" data-language={language}>
+      <div className="lesson-file">
+        <span>
+          <Language side={language} />
+          {name}
+        </span>
+        <CopyButton text={text} label="" ariaLabel={"Copy " + name} />
       </div>
-      <pre tabIndex={0}>
-        <code>{code}</code>
+      <pre>
+        <code>
+          {code.map((tokens, i) => (
+            <button
+              key={i}
+              type="button"
+              className="book-line"
+              data-line={i + 1}
+              aria-current={
+                mapping && covers(mapping, language, i + 1) ? "true" : undefined
+              }
+              disabled={!tokens.length}
+              onClick={() => select(language, i + 1)}
+            >
+              {tokens}
+            </button>
+          ))}
+        </code>
       </pre>
     </section>
   );
 }
 
+const sections = [
+  ["overview", "Overview"],
+  ["examples", "Code comparison"],
+  ["changes", "What changes in Rust"],
+  ["practice", "Try it"],
+];
+const panels = ["Explain", "Memory", "Recorded output"] as const;
 export function Learn({
   id,
   open,
-  back,
+  focus,
+  setFocus,
   motion,
 }: {
   id: string;
   open: (id: string) => void;
-  back: () => void;
+  focus?: boolean;
+  setFocus?: (v: boolean) => void;
   motion: Mode;
 }) {
   const [query, search] = useState("");
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+
   const [done, mark] = useState(() => readCompletedTopics());
   const found = topics.find((x) => x.id === id);
   const selected = found ?? topics[0];
@@ -89,11 +122,13 @@ export function Learn({
   }
   useEffect(() => {
     const lesson = article.current;
-    if (!lesson || !found || completed || manualChoice.current === lesson) return;
+    if (!lesson || !found || completed || manualChoice.current === lesson)
+      return;
 
     let viewed: [number, number][] = [];
     let finishTimer: ReturnType<typeof setTimeout> | undefined;
-    const atEnd = () => lesson.scrollHeight - lesson.scrollTop - lesson.clientHeight <= 20;
+    const atEnd = () =>
+      lesson.scrollHeight - lesson.scrollTop - lesson.clientHeight <= 20;
     const checkReading = () => {
       clearTimeout(finishTimer);
       if (document.visibilityState !== "visible") return;
@@ -102,7 +137,7 @@ export function Learn({
       // Jumping to the footer leaves a gap until the skipped portion is visited.
       let start = Math.max(0, lesson.scrollTop);
       let end = start + lesson.clientHeight;
-      viewed = viewed.filter(range => {
+      viewed = viewed.filter((range) => {
         if (range[1] + 12 < start || end + 12 < range[0]) return true;
         start = Math.min(start, range[0]);
         end = Math.max(end, range[1]);
@@ -110,13 +145,26 @@ export function Learn({
       });
       viewed.push([start, end]);
 
-      if (!atEnd() || !viewed.some(([from, to]) => from <= 12 && to >= lesson.scrollHeight - 20)) return;
+      if (
+        !atEnd() ||
+        !viewed.some(
+          ([from, to]) => from <= 12 && to >= lesson.scrollHeight - 20,
+        )
+      )
+        return;
       const shortLesson = lesson.scrollHeight - lesson.clientHeight <= 20;
-      finishTimer = setTimeout(() => {
-        if (document.visibilityState === "visible" && atEnd() && manualChoice.current !== lesson) {
-          mark(saveTopicCompletion(selected.id, true, done));
-        }
-      }, shortLesson ? 6000 : 1000);
+      finishTimer = setTimeout(
+        () => {
+          if (
+            document.visibilityState === "visible" &&
+            atEnd() &&
+            manualChoice.current !== lesson
+          ) {
+            mark(saveTopicCompletion(selected.id, true, done));
+          }
+        },
+        shortLesson ? 6000 : 1000,
+      );
     };
 
     lesson.addEventListener("scroll", checkReading, { passive: true });
@@ -133,44 +181,116 @@ export function Learn({
     };
   }, [completed, done, found, selected.id]);
   const pair = selected.example;
-  const sections = [
-    ["overview", "Overview"],
-    ["examples", "Python and Rust"],
-    ["changes", "What changes"],
-    ["practice", "Practice"],
-  ];
-  function jump(section: string) {
-    article.current?.querySelector(`[data-section="${section}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" });
+
+  const { data, pending } = useTranslation(pair.source, 0);
+  const mappings = data?.rust === pair.rust ? data.mappings : [];
+  const [line, setLine] = useState<number>();
+  const [panel, setPanel] = useState<(typeof panels)[number]>("Explain");
+  const [step, setStep] = useState(0);
+  const [eventIndex, setEventIndex] = useState(0);
+  const event = data?.memory[eventIndex];
+  const current =
+    panel === "Memory" && event
+      ? event.steps[step]
+      : (line ??
+        (id === "borrowing"
+          ? mappings.findIndex((m) => m.python.start.line === 5)
+          : 0));
+  const mapping = mappings[current];
+  function select(side: Side, n: number) {
+    const hit = mappings.findIndex((m) => covers(m, side, n));
+    if (hit < 0) return;
+    setLine(hit);
+    if (panel === "Memory") {
+      const index = data?.memory.findIndex((e) => e.steps.includes(hit)) ?? -1;
+      if (index >= 0) {
+        setEventIndex(index);
+        setStep(data!.memory[index].steps.indexOf(hit));
+        return;
+      }
+    }
+    setPanel("Explain");
   }
-  if (!found) return <main className="example-detail">
-    <h1>Topic not found</h1>
-    <a href="#/learn">Back to topics</a>
-  </main>;
+  const [active, setActive] = useState("examples");
+  const searchInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    function shortcut(e: KeyboardEvent) {
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        e.key.toLowerCase() === "k" &&
+        window.innerWidth > 760
+      ) {
+        e.preventDefault();
+        setFocus?.(false);
+        requestAnimationFrame(() => searchInput.current?.focus());
+      }
+      if (e.key === "Escape") setFocus?.(false);
+    }
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, [setFocus]);
+  const jumpPosition = useRef<number | undefined>(undefined);
+  function jump(key: string) {
+    const el = article.current?.querySelector('[data-section="' + key + '"]');
+    if (!el) return;
+    el.scrollIntoView({ block: "start" });
+    jumpPosition.current = article.current?.scrollTop;
+    setActive(key);
+  }
+  function trackSection() {
+    const el = article.current;
+    if (!el) return;
+    if (el.scrollTop === jumpPosition.current) return;
+    jumpPosition.current = undefined;
+    const top = el.getBoundingClientRect().top;
+    const visible = Array.from(
+      el.querySelectorAll<HTMLElement>("[data-section]"),
+    ).filter(
+      (item) => item.getBoundingClientRect().top <= top + el.clientHeight * 0.3,
+    );
+    setActive(
+      el.scrollTop + el.clientHeight >= el.scrollHeight - 2
+        ? "practice"
+        : (visible.at(-1)?.dataset.section ?? "overview"),
+    );
+  }
+  if (!found)
+    return (
+      <main className="example-detail">
+        <h1>Topic not found</h1>
+        <a href="#/learn">Back to topics</a>
+      </main>
+    );
+  const reference = (
+    <a
+      className="lesson-reference"
+      href={"https://doc.rust-lang.org/book/" + selected.chapter + ".html"}
+      target="_blank"
+      rel="noreferrer"
+    >
+      <BookOpen />
+      The Rust Book <ExternalLink />
+    </a>
+  );
   return (
-    <div className={"book" + (sidebarOpen ? "" : " sidebar-closed")}>
+    <div className={"book" + (focus ? " lesson-focus" : "")}>
       <aside>
-        <button className="sidebar-toggle" onClick={() => setSidebarOpen(!sidebarOpen)} aria-label={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"} aria-expanded={sidebarOpen}>
-          {sidebarOpen ? <PanelLeftClose /> : <PanelLeftOpen />}
-        </button>
-        <div className="book-sidebar-content">
-        <a className="all-topics" href="#/learn"><ArrowLeft /> All topics</a>
-        <div className="book-name">
-          <BookOpen />
-          Learn Rust{" "}
-          <span>
-            {done.length} / {topics.length}
-          </span>
-        </div>
         <label>
           <Search />
           <input
+            ref={searchInput}
             type="search"
-            placeholder="Search topics"
+            placeholder="Search topics..."
             aria-label="Search topics"
             value={query}
             onChange={(e) => search(e.target.value)}
           />
+          <kbd>Ctrl K</kbd>
         </label>
+        <div className="lesson-progress">
+          {done.length} of {topics.length} lessons
+          <progress max={topics.length} value={done.length} />
+        </div>
         <select
           aria-label="Choose topic"
           value={selected.id}
@@ -183,63 +303,45 @@ export function Learn({
           ))}
         </select>
         <div className="book-index">
-          {filtered.length === 0 && (
-            <p>No topics found. Try “list” or “loop”.</p>
-          )}
-          {[...new Set(filtered.map(t => t.group))].map(group => (
-            <details key={group + selected.id} open={query ? true : group === selected.group}>
-              <summary>{group}</summary>
-              <div className="book-details-content">
-              {filtered.filter(t => t.group === group).map(t => <div key={t.id}><a
-                href={"#/learn/" + t.id}
-                aria-current={t === selected ? "page" : undefined}
-              >
-                <span>
-                  {done.includes(t.id) ? (
-                    <Check />
-                  ) : (
-                    <BookOpen />
-                  )}
-                </span>
-                {t.title}
-              </a>
-              {t.id === selected.id && <div className="subtopics">
-                {sections.map(([key, title]) => <button key={key} onClick={() => jump(key)}>{title}</button>)}
-              </div>}
-              </div>)}
-              </div>
+          {!filtered.length && <p role="status">No topics found.</p>}
+          {[...new Set(filtered.map((t) => t.group))].map((group) => (
+            <details
+              key={group + Boolean(query)}
+              open={!!query || group === selected.group}
+            >
+              <summary>
+                <ChevronRight />
+                {group}
+              </summary>
+              {filtered
+                .filter((t) => t.group === group)
+                .map((t) => (
+                  <a
+                    key={t.id}
+                    href={"#/learn/" + t.id}
+                    aria-current={t === selected ? "page" : undefined}
+                  >
+                    {t.title}
+                    {done.includes(t.id) && <Check aria-label="Completed" />}
+                  </a>
+                ))}
             </details>
           ))}
         </div>
-        </div>
       </aside>
-      <article ref={article} key={id} tabIndex={-1}>
+      <article ref={article} tabIndex={-1} onScroll={trackSection}>
         <div className="book-inner">
-          <div className="book-row">
-            <button onClick={back}>
-              <ArrowLeft />
-              Back to editor
-            </button>
-            <a href="#/learn">All topics</a>
-            <a
-              href={
-                "https://doc.rust-lang.org/book/" + selected.chapter + ".html"
-              }
-              target="_blank"
-              rel="noreferrer"
-            >
-              The Rust Book <ExternalLink />
-            </a>
-          </div>
           <div className="book-title" data-section="overview">
             <div>
-              <small>
-                {selected.group} &nbsp; / &nbsp;{" "}
-                {String(index + 1).padStart(2, "0")}
-              </small>
-              <h1>{selected.title}</h1>
-              <p>{selected.why}</p>
+              <a href="#/learn">Learn Rust</a> / {selected.group} /{" "}
+              {String(index + 1).padStart(2, "0")}
             </div>
+            <h1>{selected.title}</h1>
+            <p>
+              {id === "borrowing"
+                ? "Let a function read your list while you keep ownership."
+                : selected.why}
+            </p>
           </div>
           {selected.id === "hello" && (
             <details className="setup">
@@ -281,31 +383,134 @@ export function Learn({
               </p>
             </details>
           )}
+
           <div className="book-pair" data-section="examples">
-            <Code language="python" text={pair.source} />
-            <Code language="rust" text={pair.rust} />
+            <Code
+              language="python"
+              text={pair.source}
+              mapping={mapping}
+              select={select}
+            />
+            <Code
+              language="rust"
+              text={pair.rust}
+              mapping={mapping}
+              select={select}
+            />
           </div>
-          <div className="book-result">
-            <span>
-              <Check />
-              Recorded output
-            </span>
-            <pre>{pair.pythonOutput.trimEnd()}</pre>
-            <button className="run" onClick={() => open(selected.id)}>
-              Open in editor <ArrowRight />
+          <div className="lesson-tools">
+            {panels.map((name) => (
+              <button
+                key={name}
+                aria-pressed={panel === name}
+                onClick={() => setPanel(name)}
+              >
+                {name}
+              </button>
+            ))}
+            <button className="run" onClick={() => open(id)}>
+              Open in Playground <ArrowUpRight />
             </button>
           </div>
-          <h2 data-section="changes">What changes in Rust</h2>
-          <p>{selected.detail}</p>
-          <div className="book-task" data-section="practice">
-            <small>Try it</small>
-            <p>{selected.task}</p>
+          <div className="lesson-panel">
+            {panel === "Explain" ? (
+              <div className="lesson-explain">
+                <Fleck motion={motion} clip="teaching" rest="teaching" />
+                <div>
+                  <strong>Fleck explains</strong>
+                  <p>
+                    {id === "borrowing" && mapping?.python.start.line === 5 ? (
+                      <>
+                        <code>&amp;scores</code> lets <code>total</code> read
+                        the vector without taking ownership. You can still print{" "}
+                        <code>scores</code> after the call.
+                      </>
+                    ) : (
+                      (mapping?.explanation ?? selected.why)
+                    )}
+                  </p>
+                </div>
+              </div>
+            ) : panel === "Memory" ? (
+              event ? (
+                <Memory
+                  event={event}
+                  step={step}
+                  controls={
+                    <>
+                      {data && data.memory.length > 1 && (
+                        <select
+                          aria-label="Memory event"
+                          value={eventIndex}
+                          onChange={(e) => {
+                            setEventIndex(Number(e.target.value));
+                            setStep(0);
+                          }}
+                        >
+                          {data.memory.map((m, i) => (
+                            <option key={i} value={i}>
+                              {i + 1}. {m.owner}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      <Steps index={step} total={3} onChange={setStep} />
+                    </>
+                  }
+                />
+              ) : (
+                <p>
+                  {pending
+                    ? "Loading memory walkthrough…"
+                    : "No memory walkthrough is available for this example."}
+                </p>
+              )
+            ) : (
+              <pre>
+                {pair.pythonOutput === pair.rustOutput
+                  ? pair.pythonOutput
+                  : "Python\n" +
+                    pair.pythonOutput +
+                    "\nRust\n" +
+                    pair.rustOutput}
+              </pre>
+            )}
+          </div>
+          <section className="lesson-changes" data-section="changes">
+            <h2>What changes in Rust</h2>
+            <p>
+              {id === "borrowing" ? (
+                <>
+                  A slice <code>&amp;[i64]</code> holds a pointer and a length.
+                  It gives <code>total</code> a view of the same data without
+                  copying it.
+                </>
+              ) : (
+                selected.detail
+              )}
+            </p>
+          </section>
+          <section className="book-task" data-section="practice">
+            <h2>
+              <FlaskConical /> Try it
+            </h2>
+            <p>
+              {id === "borrowing" ? (
+                <>
+                  Replace <code>20</code> with <code>25</code>. What will the
+                  two print statements show?
+                </>
+              ) : (
+                selected.task
+              )}
+            </p>
             <details>
               <summary>Show answer</summary>
               <p>{selected.answer}</p>
             </details>
-          </div>
-          <div className="book-row bottom">
+          </section>
+          <div className="lesson-footer">
+            {reference}
             <button
               className="outline"
               aria-pressed={completed}
@@ -323,6 +528,19 @@ export function Learn({
           </div>
         </div>
       </article>
+      <div className="lesson-toc">
+        <strong>On this page</strong>
+        {sections.map(([key, title]) => (
+          <button
+            key={key}
+            aria-current={active === key ? "location" : undefined}
+            onClick={() => jump(key)}
+          >
+            {title}
+          </button>
+        ))}
+        {reference}
+      </div>
     </div>
   );
 }

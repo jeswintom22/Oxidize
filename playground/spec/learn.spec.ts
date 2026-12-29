@@ -348,7 +348,7 @@ for (const width of [390, 1440]) {
       await page.getByRole("button", { name: "Collapse sidebar" }).click();
       await expect(page.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
       await page.getByRole("button", { name: "Expand sidebar" }).click();
-      await expect(page.getByRole("button", { name: "Practice", exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Try it", exact: true })).toBeVisible();
     }
   });
 }
@@ -402,9 +402,32 @@ for (const width of [390, 1440]) {
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBe(width);
-    await page.getByRole("button", { name: "Open in editor" }).click();
+    await page.getByRole("button", { name: "Open in Playground" }).click();
     await page.getByRole("button", { name: "Output", exact: true }).click();
     await expect(page.locator(".console > pre")).toHaveText("95");
     await expect(page.getByText(/Lesson · Typed dictionaries/)).toBeVisible();
   });
 }
+
+test("lesson links source lines, Fleck, memory and recorded output", async ({ page }) => {
+  await page.goto("/#/learn/borrowing");
+  const lesson = page.locator(".book");
+  const linked = lesson.locator(".book-line[aria-current=true]");
+  await expect(linked).toHaveCount(2);
+  await expect(linked.first()).toHaveAttribute("data-line", "5");
+  await expect(linked.last()).toHaveAttribute("data-line", "7");
+  await expect(lesson.locator('canvas[aria-label="Fleck"]')).toHaveAttribute("data-clip", "teaching");
+  await lesson.locator('[data-language="rust"] [data-line="2"]').click();
+  await expect(linked.first()).toHaveAttribute("data-line", "2");
+  await expect(lesson.locator(".lesson-explain")).toContainText("iter()");
+  await lesson.getByRole("button", {name:"Memory", exact:true}).click();
+  await expect(lesson.locator(".story")).toContainText("Before the call");
+  await lesson.getByRole("button", {name:"Next step"}).click();
+  await expect(lesson.locator(".story")).toContainText("Inside total()");
+  await lesson.getByRole("button", {name:"Next step"}).click();
+  await expect(lesson.locator(".story")).toContainText("result = 50");
+  await lesson.getByRole("button", {name:"Recorded output"}).click();
+  await expect(lesson.locator(".lesson-panel pre")).toHaveText("50\n[12, 18, 20]");
+  await page.keyboard.press("Control+k");
+  await expect(lesson.getByRole("searchbox")).toBeFocused();
+});

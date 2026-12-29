@@ -1,6 +1,10 @@
 # Oxidise progress
 
-## Latest checkpoint · 28 December 2026
+## Latest checkpoint · 29 December 2026
+
+- **Learn Rust lesson reader.** Updated playground/src/ui/Learn.tsx, learn.css and main.tsx with IDE-style code comparison, linked explanations, Memory, recorded output, lesson navigation and focus mode. Existing Fleck assets and lesson progress are reused. Preserved PR #5's landing transition, tests and current roadmap. Updated app, studio and learn specs and scripts/render-lessons.mjs. TypeScript, production frontend build, offline checks and 19 rendered lesson pages passed. Edge closed on launch so browser checks remain pending.
+
+## Previous checkpoint · 28 December 2026
 
 - **Renamed repository and main handoff.** Ashwin confirmed `nrashwin04/oxidise` is the canonical GitHub repository and explicitly requested the changes on `main`. GitHub confirmed the new repository name and push access. The publication checkout uses the new remote URL. The reviewed workspace commit `90bd811` is the basis for the fast-forward, and a push to `main` triggers the existing GitHub Pages workflow for `oxidise.dev`.
 

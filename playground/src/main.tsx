@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef, useCallback, type CSSProperties } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  Maximize,
+  Minimize,
   Settings,
   Share2,
   Play,
@@ -58,6 +60,7 @@ function App() {
     () => sessionStorage.getItem("draft") ?? "",
   );
   const [route, setRoute] = useState(location.hash);
+  const [lessonFocus, setLessonFocus] = useState(false);
   const [compactHeader, setCompactHeader] = useState(false);
   const reading = route === "#/learn" || route.startsWith("#/learn/") || route === "#/library";
   const landing = route === "" || route === "#/";
@@ -384,6 +387,16 @@ function App() {
           </button>
         </nav>
         <div className="actions">
+          {route.startsWith("#/learn/") && (
+            <button
+              className="lesson-toggle"
+              aria-label={lessonFocus ? "Expand sidebar" : "Collapse sidebar"}
+              title={lessonFocus ? "Exit focus mode" : "Focus mode"}
+              onClick={() => setLessonFocus(!lessonFocus)}
+            >
+              {lessonFocus ? <Minimize /> : <Maximize />}
+            </button>
+          )}
           <button
             aria-label="Settings"
             className="settings"
@@ -446,7 +459,9 @@ function App() {
         <Learn
           id={route.slice(8)}
           open={openLesson}
-          back={back}
+          key={route}
+          focus={lessonFocus}
+          setFocus={setLessonFocus}
           motion={mode}
         />
       )}

@@ -12,7 +12,7 @@ const {outputFiles:[bundle]}=await build({
     'import {Learn} from "./src/ui/Learn";',
     'import {Memory} from "./src/ui/Memory";',
     'import {topics} from "./src/ui/topics";',
-    'export const pages=topics.map(t=>[t.id,renderToStaticMarkup(<Learn id={t.id} motion="hidden" open={()=>{}} back={()=>{}}/>)]);',
+    'export const pages=topics.map(t=>[t.id,renderToStaticMarkup(<Learn id={t.id} motion="hidden" open={()=>{}}/>)]);',
     'export const step=(event,i)=>renderToStaticMarkup(<Memory event={event} step={i}/>);'
   ].join('\n')},
   bundle:true, platform:'node',format:'esm',jsx:'automatic',loader:{'.css':'empty'},write:false,
@@ -28,8 +28,12 @@ globalThis.localStorage={getItem:()=>null}
 const {pages,step}=await import('data:text/javascript;base64,'+Buffer.from(bundle.contents).toString('base64'))
 for(const [id,html] of pages){
   assert.equal((html.match(/class="book-code"/g)||[]).length,2,id)
-  assert.match(html,/Open in editor/)
+  assert.match(html,/Open in Playground/)
   assert.match(html,/Show answer/)
+  for (const label of ['main.py', 'main.rs', 'Fleck explains', 'Recorded output', 'Memory', 'On this page', 'Try it']) {
+    assert.ok(html.includes(label), id+' missing '+label)
+  }
+  assert.doesNotMatch(html,/welcome-ascii/)
   assert.match(html,/https:\/\/doc.rust-lang.org\/book\/ch/)
 }
 const records=JSON.parse(readFileSync(new URL('../src/verified.json',import.meta.url)))

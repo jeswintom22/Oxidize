@@ -57,7 +57,7 @@ test("empty playground, Error Lens, repairs, undo, learn and draft isolation", a
   await btn(p, "Learn Rust").click();
   await p.getByLabel("Search topics").fill("Borrowing a list");
   await p.getByRole("link", { name: "Borrowing a list" }).click();
-  await btn(p,"Open in editor").click();
+  await btn(p,"Open in Playground").click();
   await btn(p, "Output").click();
   await expect(p.getByText("Saved verification")).toBeVisible();
   await btn(p, "Playground").click();

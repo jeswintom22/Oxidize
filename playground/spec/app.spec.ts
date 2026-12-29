@@ -15,7 +15,7 @@ async function expectPrediction(p: Page, text: string) {
 }
 async function openCase(p: Page, id: string) {
   await p.goto("/#/learn/" + id);
-  await button(p, "Open in editor").click();
+  await button(p, "Open in Playground").click();
 }
 async function replace(p: Page, source: string) {
   await p.locator(".python .view-lines").click({ position: { x: 30, y: 15 } });
