@@ -165,6 +165,25 @@ test("the landing logo stays sharp and visible on hover", async ({ page }) => {
   expect(await trigger.evaluate(el => getComputedStyle(el, "::after").content)).toBe("none");
 });
 
+for (const word of ["brand", "description"]) {
+  test(`Start coding animates the ${word} into the live editor`, async ({ page }) => {
+    await page.goto("/");
+    const hero = page.locator(".glyph-trigger");
+    if (word === "description") await hero.click();
+    await page.getByRole("button", { name: "Start coding" }).click();
+    await expect(page).toHaveURL(/#\/editor$/);
+    const transition = page.locator(".editor-entrance");
+    await expect(transition).toBeVisible();
+    await expect(hero).toHaveAttribute("data-word", word);
+    await expect(page.locator(".pane.python")).toBeVisible();
+    await expect(transition).toHaveCSS("pointer-events", "none");
+    await expect(transition).toHaveCount(0);
+    await page.goBack();
+    await expect(hero).toHaveAttribute("data-word", "brand");
+    await expect(page.getByRole("button", { name: "Start coding" })).toBeEnabled();
+  });
+}
+
 test("landing words stay centered with room around the glyphs", async ({ page }) => {
   await page.goto("/");
   const trigger = page.getByRole("button", { name: "Switch to .py to .rs transpiler" });

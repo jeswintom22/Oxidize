@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, type CSSProperties } from "react";
+import { useState, useEffect, useRef, useCallback, type CSSProperties } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Settings,
@@ -61,6 +61,8 @@ function App() {
   const [compactHeader, setCompactHeader] = useState(false);
   const reading = route === "#/learn" || route.startsWith("#/learn/") || route === "#/library";
   const landing = route === "" || route === "#/";
+  const [openingEditor, setOpeningEditor] = useState(false);
+  const finishEntrance = useCallback(() => setOpeningEditor(false), []);
   const routeExample = route.startsWith("#/editor/example/") ? route.slice(17)
     : route.startsWith("#/examples/") ? route.slice(11) : undefined;
   const [example, setExample] = useState(
@@ -74,7 +76,10 @@ function App() {
     () => sessionStorage.getItem("lesson:" + example.id) ?? example.source,
   );
   useEffect(() => {
-    const follow = () => setRoute(location.hash);
+    const follow = () => {
+      if (location.hash !== "#/editor") setOpeningEditor(false);
+      setRoute(location.hash);
+    };
     window.addEventListener("hashchange", follow);
     return () => window.removeEventListener("hashchange", follow);
   }, []);
@@ -425,7 +430,17 @@ function App() {
           </button>
         </div>
       </header>}
-      {landing && <Welcome start={openWorkspace} motion={mode} />}
+      {(landing || openingEditor) && (
+        <Welcome
+          motion={mode}
+          exiting={openingEditor && !landing}
+          onExit={finishEntrance}
+          start={() => {
+            setOpeningEditor(mode !== "static" && !matchMedia("(prefers-reduced-motion: reduce)").matches);
+            openWorkspace();
+          }}
+        />
+      )}
       {(route === "#/learn" || route === "#/library") && <LearnIndex key={route} initialLibrary={route === "#/library"} motion={mode} onCompact={setCompactHeader} />}
       {reading && route.startsWith("#/learn/") && (
         <Learn
