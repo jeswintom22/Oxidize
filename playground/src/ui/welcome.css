@@ -41,6 +41,20 @@ html, body { overflow-x: clip; }
   font-family: "IBM Plex Sans", "Segoe UI", Arial, sans-serif;
 }
 .welcome-ascii { position: absolute; inset: 0; z-index: -1; pointer-events: none; background-color: var(--welcome-base); }
+.welcome[inert] {
+  position: fixed;
+  inset: 0;
+  z-index: 12;
+  pointer-events: none;
+}
+.editor-entrance {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: auto;
+  pointer-events: none;
+}
 @media (prefers-reduced-motion: reduce) {
   .welcome-ascii canvas { transition-property: none; }
 }

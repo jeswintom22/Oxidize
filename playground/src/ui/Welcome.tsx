@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from "react";
 import { type Mode } from "../fleck/Fleck";
 import { ArrowRevealButton } from "./ArrowRevealButton";
 import { GlyphMorph } from "./GlyphMorph";
+import { playEditorEntrance } from "./editorEntrance";
 import { Ascii } from "../components/ui/ascii";
 import "@fontsource/ibm-plex-sans/latin-400.css";
 import "@fontsource/ibm-plex-sans/latin-600.css";
@@ -23,13 +24,21 @@ const asciiColors = ["#3776ab", "#ffd43b", "#ce412b", "#f74c00"];
 export function Welcome({
   start,
   motion,
+  exiting,
+  onExit,
 }: {
   start: () => void;
   motion: Mode;
+  exiting: boolean;
+  onExit: () => void;
 }) {
   const landing = useRef<HTMLElement>(null);
   const guide = useRef<HTMLDetailsElement>(null);
   const guideBody = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    if (exiting) return playEditorEntrance(landing.current!, onExit);
+  }, [exiting, onExit]);
 
   useLayoutEffect(() => {
     const root = landing.current!;
@@ -52,7 +61,7 @@ export function Welcome({
   }, []);
 
   return (
-    <main className="welcome" ref={landing}>
+    <main className="welcome" ref={landing} inert={exiting}>
       <Ascii
         className="welcome-ascii"
         color="#0d1117"
