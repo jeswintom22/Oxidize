@@ -5,12 +5,11 @@ import { useAmbient } from "./useAmbient";
 export { frameAt } from "./timing";
 export type Mode = "animated" | "static" | "hidden";
 type Clips = Record<string, Clip>;
+declare const __FLECK_CLIPS__: Clips;
+declare const __FLECK_SHEET__: string;
+const clips = __FLECK_CLIPS__;
 const sheet = new Image();
-sheet.src = `${import.meta.env.BASE_URL}fleck/Fleck-Sprites.png`;
-const assets = Promise.all([
-  fetch(`${import.meta.env.BASE_URL}fleck/Fleck.json`).then((r) => r.json()),
-  sheet.decode(),
-]).then(([data]) => data.animations as Clips);
+sheet.src = __FLECK_SHEET__;
 
 export function Fleck({
   motion,
@@ -30,7 +29,6 @@ export function Fleck({
   const { reaction } = drag;
   const ambient = useAmbient(!logo && !preview && motion === "animated", clip);
   const active = resolveClip(clip, reaction, ambient);
-  const [missing, setMissing] = useState(false);
   useEffect(() => {
     const node = canvas.current;
     if (!node || motion === "hidden") return;
@@ -40,62 +38,85 @@ export function Fleck({
     const media = matchMedia("(prefers-reduced-motion: reduce)");
     const play = () => {
       cancelAnimationFrame(raf);
-      assets
-        .then((clips) => {
-          if (disposed) return;
-          const ctx = node.getContext("2d")!;
-          ctx.imageSmoothingEnabled = false;
-          let id = active;
-          let start = performance.now(),
-            last = -1;
-          function draw(time: number) {
-            const anim = clips[id] || clips.idle;
-            const frame = frameAt(anim, Math.max(0, time - start));
-            if (last !== frame) {
-              const { x, y, w, h } = anim.frames[frame];
+      if (disposed || !sheet.naturalWidth) return;
+      let ctx: CanvasRenderingContext2D | null = null;
+      try {
+        if (sheet.naturalWidth) ctx = node.getContext("2d");
+      } catch {
+        // Some browsers disable canvas. Use the same sprite as a CSS background.
+      }
+      if (ctx) ctx.imageSmoothingEnabled = false;
+      let id = active;
+      let start = performance.now(),
+        last = -1;
+      function draw(time: number) {
+        const anim = clips[id] || clips.idle;
+        const frame = frameAt(anim, Math.max(0, time - start));
+        if (last !== frame) {
+          const { x, y, w, h } = anim.frames[frame];
+          if (ctx) {
+            try {
               ctx.clearRect(0, 0, 48, 48);
               ctx.drawImage(sheet, x, y, w, h, 0, 0, 48, 48);
-              node!.dataset.clip = id;
-              node!.dataset.frame = String(frame);
-              last = frame;
+            } catch {
+              ctx = null;
             }
-            if (logo || motion === "static" || media.matches) {
-              if (reaction && reaction !== "dragging")
-                settle = window.setTimeout(drag.finish, 900);
-              return;
-            }
-            if (
-              !anim.loop &&
-              time - start >= anim.frameDurationMs * anim.frameCount
-            ) {
-              if (reaction) {
-                drag.finish();
-                return;
-              }
-              if (preview) return;
-              id = rest;
-              start = time;
-              last = -1;
-            }
-            raf = requestAnimationFrame(draw);
           }
-          draw(start);
-        })
-        .catch(() => {
-          if (!disposed) setMissing(true);
-        });
+          if (!ctx) {
+            const style = node!.style;
+            style.backgroundImage = 'url("' + sheet.src + '")';
+            style.backgroundSize =
+              (sheet.naturalWidth / w) * 100 +
+              "% " +
+              (sheet.naturalHeight / h) * 100 +
+              "%";
+            style.backgroundPosition =
+              (x / (sheet.naturalWidth - w)) * 100 +
+              "% " +
+              (y / (sheet.naturalHeight - h)) * 100 +
+              "%";
+          } else {
+            node!.style.backgroundImage = "";
+          }
+          node!.dataset.clip = id;
+          node!.dataset.frame = String(frame);
+          last = frame;
+        }
+        if (logo || motion === "static" || media.matches) {
+          if (reaction && reaction !== "dragging")
+            settle = window.setTimeout(drag.finish, 900);
+          return;
+        }
+        if (
+          !anim.loop &&
+          time - start >= anim.frameDurationMs * anim.frameCount
+        ) {
+          if (reaction) {
+            drag.finish();
+            return;
+          }
+          if (preview) return;
+          id = rest;
+          start = time;
+          last = -1;
+        }
+        raf = requestAnimationFrame(draw);
+      }
+      draw(start);
     };
-    play();
+    if (sheet.complete && sheet.naturalWidth) play();
+    else sheet.addEventListener("load", play);
+
     media.addEventListener("change", play);
     return () => {
       disposed = true;
+      sheet.removeEventListener("load", play);
       cancelAnimationFrame(raf);
       window.clearTimeout(settle);
       media.removeEventListener("change", play);
     };
   }, [active, motion, reaction, drag.playback, preview, rest, logo]);
   if (motion === "hidden") return null;
-  if (missing) return <span>Fleck unavailable</span>;
   const art = (
     <canvas
       ref={canvas}
@@ -107,28 +128,21 @@ export function Fleck({
   );
   if (logo || preview) return art;
   return (
-    <div
-      className="fleck-slot"
-      data-dragging={reaction === "dragging"}
-    >
+    <div className="fleck-slot" data-dragging={reaction === "dragging"}>
       <button
-          className="fleck"
-          aria-label="Say hello to Fleck"
-          title="Click to say hello, click five times for a surprise, or drag Fleck"
-          {...drag.handlers}
-        >
-          {art}
-        </button>
+        className="fleck"
+        aria-label="Say hello to Fleck"
+        title="Click to say hello, click five times for a surprise, or drag Fleck"
+        {...drag.handlers}
+      >
+        {art}
+      </button>
     </div>
   );
 }
 export function Gallery() {
-  const [clips, setClips] = useState<Clips>({});
   const [selected, setSelected] = useState("idle");
   const [replay, setReplay] = useState(0);
-  useEffect(() => {
-    assets.then(setClips);
-  }, []);
   return (
     <section className="gallery">
       <Fleck key={replay} motion="animated" clip={selected} preview />

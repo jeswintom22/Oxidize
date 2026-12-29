@@ -2,6 +2,8 @@
 
 ## Latest checkpoint · 29 December 2026
 
+- **Fleck loading fix.** Bundle the original PNG and animation map through playground/vite.config.ts. src/fleck/Fleck.tsx waits for the image and can show frames through CSS if canvas fails. Added an app.spec.ts regression blocking public Fleck requests. TypeScript, root and subpath builds, embedded PNG comparison, simulated teaching-frame checks and 19 rendered lesson pages passed. Live browser timed out.
+
 - **Learn Rust lesson reader.** Updated playground/src/ui/Learn.tsx, learn.css and main.tsx with IDE-style code comparison, linked explanations, Memory, recorded output, lesson navigation and focus mode. Existing Fleck assets and lesson progress are reused. Preserved PR #5's landing transition, tests and current roadmap. Updated app, studio and learn specs and scripts/render-lessons.mjs. TypeScript, production frontend build, offline checks and 19 rendered lesson pages passed. Edge closed on launch so browser checks remain pending.
 
 ## Previous checkpoint · 28 December 2026

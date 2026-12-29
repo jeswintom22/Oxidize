@@ -300,3 +300,13 @@ test("all Fleck clips and one-shot return", async ({ page: p }) => {
     "idle",
   );
 });
+
+test("Fleck renders on a lesson without public sprite requests", async ({page}) => {
+  await page.route("**/fleck/**", route => route.abort());
+  await page.goto("/#/learn/borrowing");
+  const sprite = page.locator(".lesson-explain canvas");
+  await expect(sprite).toHaveAttribute("data-clip","teaching");
+  expect(await sprite.evaluate((el: HTMLCanvasElement) =>
+    el.getContext("2d")!.getImageData(0,0,48,48).data.some((v,i) => i%4 === 3 && v > 0)
+  )).toBe(true);
+});
